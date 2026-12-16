@@ -1,0 +1,32 @@
+import Vditor from 'vditor';
+import { api, SITE, type UploadVO } from '@stacknote/shared';
+
+/**
+ * Vditor 上传钩子：默认 upload 期望 { code:0, data:{ succMap } }，
+ * 会破坏后端统一响应体 Result<T>，故改用 upload.handler 自定义（见详细设计 §3.5）。
+ * I4 迭代把 preview 预览切到 shared 的 renderMarkdown，保证与前台一致（NFR-06）。
+ */
+export function createEditor(element: HTMLElement): Vditor {
+  return new Vditor(element, {
+    height: 640,
+    mode: 'ir',
+    cache: { enable: false },
+    preview: { markdown: { toc: true } },
+    upload: {
+      accept: 'image/jpeg,image/png,image/webp,image/gif',
+      max: 5 * 1024 * 1024,
+      async handler(files: File[]) {
+        const fd = new FormData();
+        files.forEach((f) => fd.append('file', f));
+        try {
+          const { url } = await api.post<UploadVO>('/admin/uploads/image', fd);
+          return url;
+        } catch (e) {
+          console.error('[stacknote] 图片上传失败', e);
+          return null;
+        }
+      },
+      linkToImgUrl: `${SITE.apiBase}/admin/uploads/image`,
+    },
+  });
+}
