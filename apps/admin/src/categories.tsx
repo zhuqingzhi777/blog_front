@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type CategoryVO, type TagAdminVO, type TaxonomySaveReq } from '@stacknote/shared';
+import { Hint } from './hint';
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -86,8 +87,10 @@ export function CategoryManage() {
       <div className="adm-page-head">
         <div>
           <span className="adm-label">Taxonomy</span>
-          <h1 className="adm-page-title">分类管理</h1>
-          <p className="adm-page-desc">维护分类与标签的增删改查；创作管理的下拉与 chips 直接读取这里的数据。</p>
+          <h1 className="adm-page-title adm-title-line">
+            分类管理
+            <Hint text="维护分类与标签的增删改查；创作管理中的分类下拉与标签选项直接读取这里的数据。分类下已有文章时不可删除。" />
+          </h1>
         </div>
         <div className="adm-tabs">
           <button className="adm-tab" aria-pressed={isCat} onClick={() => { setTab('cat'); setEditId(null); setMsg(''); }}>分类</button>
@@ -96,7 +99,10 @@ export function CategoryManage() {
       </div>
 
       <form className="adm-card adm-create" onSubmit={create}>
-        <span className="adm-label">新增{isCat ? '分类' : '标签'}</span>
+        <span className="adm-label adm-title-line">
+          新增{isCat ? '分类' : '标签'}
+          <Hint text="名称与 slug 均需唯一；slug 留空时根据名称自动生成，创建后仍可修改。" />
+        </span>
         <div className="adm-create-row">
           <input className="adm-input" placeholder="名称" value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value, slug: draft.slug ? draft.slug : '' })} />
@@ -106,7 +112,6 @@ export function CategoryManage() {
             onChange={(e) => setDraft({ ...draft, sort: e.target.value })} />}
           <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy}>新增</button>
         </div>
-        <span className="adm-hint">slug 用于筛选 URL，创建后分类可改、标签可改；名称与 slug 均需唯一。</span>
       </form>
 
       <section className="adm-card adm-table">

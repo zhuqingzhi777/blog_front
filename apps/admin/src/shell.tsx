@@ -75,7 +75,6 @@ export function AdminShell({ active, children }: { active: ModuleKey; children: 
               </span>
             </Link>
           ))}
-          <span className="adm-rail-foot">单账户模式 · 暂不开放注册</span>
         </nav>
         <main className="adm-content">{children}</main>
       </div>

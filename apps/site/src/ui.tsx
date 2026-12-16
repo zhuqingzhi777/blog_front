@@ -75,7 +75,6 @@ export function SiteHeader({ active }: { active?: 'home' | 'articles' }) {
               stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
               <path d="M3 5.5h14M3 10h14M3 14.5h14" />
             </svg>
-            <span className="sn-menu-caret" aria-hidden="true">⌄</span>
           </button>
           <Link to="/" className="sn-brand" onClick={close}>{SITE.name} {SITE.nameEn}</Link>
         </div>
@@ -121,7 +120,7 @@ export function SiteFooter() {
             <Link to={SITE.articlesBase}>全部文章</Link>
           </nav>
         </div>
-        <div className="sn-footer-copyright">© 2026 StackNote · Vditor + MinIO 驱动</div>
+        <div className="sn-footer-copyright">© 2026 StackNote</div>
       </div>
     </footer>
   );

@@ -219,7 +219,6 @@ export function Article() {
                 {toc.length === 0
                   ? <span className="sn-toc-hint">本文暂无二级标题</span>
                   : toc.map((t) => <a key={t.id} href={`#${t.id}`} style={{ paddingLeft: t.level === 'h3' ? 12 : 0 }}>{t.text}</a>)}
-                <span className="sn-toc-hint">由 rehypeSlug 锚点生成</span>
               </aside>
             </div>
           </>

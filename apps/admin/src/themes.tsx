@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api, formatBytes, invalidateTheme, renderMarkdown, setTheme, themeClass, uploadWithProgress,
   type ThemeVO,
 } from '@stacknote/shared';
+import { Hint } from './hint';
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const MAX_ZIP = 20 * 1024 * 1024;
@@ -113,11 +113,10 @@ export function ThemeMarket() {
       <div className="adm-page-head">
         <div>
           <span className="adm-label">Style Market</span>
-          <h1 className="adm-page-title">风格市场</h1>
-          <p className="adm-page-desc">
-            上传 Typora 风格压缩包（含 .css 与字体/图片资源），上传即上架，暂不设发布审核。
-            创作管理中可为文章选择并即时预览，前台文章页同步生效；风格仅支持启停与删除，停用后引用它的文章自动回退站点默认风格。
-          </p>
+          <h1 className="adm-page-title adm-title-line">
+            风格市场
+            <Hint text="上传 Typora 风格压缩包即可上架，可预览、停用、启用或删除；停用后引用它的文章回到站点默认风格。在创作管理的「预览风格」中选择并保存文章，前台详情页即按该风格呈现。" />
+          </h1>
         </div>
       </div>
 
@@ -127,7 +126,11 @@ export function ThemeMarket() {
           <label className="adm-field">风格名称
             <input className="adm-input" value={name} placeholder="如：掘金风格" onChange={(e) => setName(e.target.value)} />
           </label>
-          <label className="adm-field">slug（决定作用域类名，创建后不可改）
+          <label className="adm-field">
+            <span className="adm-field-label adm-title-line">
+              slug
+              <Hint text="风格的唯一标识，创建后不可修改；建议使用小写英文与连字符，留空时按压缩包名自动生成。" />
+            </span>
             <input className="adm-input" value={slug} placeholder="如 juejin-ext" onChange={(e) => setSlug(e.target.value)} />
           </label>
           <label className="adm-field">简介
@@ -147,7 +150,6 @@ export function ThemeMarket() {
           <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={uploading}>
             {uploading ? `上传中 ${progress}%` : '上传并上架'}
           </button>
-          <span className="adm-hint">zip 内相对资源会自动搬到 MinIO 并重写 CSS 的 url()；CSS 会被作用域化，不会污染后台界面。</span>
         </form>
 
         <section className="adm-card adm-preview-card">
@@ -158,14 +160,16 @@ export function ThemeMarket() {
           <div className="adm-preview" ref={previewRef}>
             <div className="sn-prose vditor-reset" dangerouslySetInnerHTML={{ __html: sampleHtml }} />
           </div>
-          <span className="adm-hint">预览容器与写作台 Vditor、前台正文共用同一份作用域 CSS。</span>
         </section>
       </div>
 
       <section className="adm-card adm-table">
         <div className="adm-table-head">
-          <span className="adm-label">已上架风格</span>
-          <span className="adm-hint">共 {list.data?.length ?? 0} 套 · 内置风格不可删除，可停用</span>
+          <span className="adm-label adm-title-line">
+            已上架风格
+            <Hint text="内置风格不可删除，但可以停用；停用后引用它的文章回到站点默认风格。" />
+          </span>
+          <span className="adm-hint">共 {list.data?.length ?? 0} 套</span>
         </div>
         {list.isLoading ? <span className="adm-hint">载入中…</span> :
           (list.data ?? []).length === 0 ? <span className="adm-empty">暂无风格</span> :
@@ -180,7 +184,7 @@ export function ThemeMarket() {
                   <span className="adm-hint">/{t.slug}</span>
                   <p className="adm-theme-desc">{t.description || '（暂无简介）'}</p>
                   <span className="adm-hint">
-                    {t.assetCount} 个资源 · CSS {formatBytes(t.cssBytes)} · {t.usedByArticles} 篇文章使用
+                    {t.assetCount} 个资源 · 样式 {formatBytes(t.cssBytes)} · {t.usedByArticles} 篇文章使用
                   </span>
                   <div className="adm-row-actions">
                     <button className="sn-btn sn-btn-ghost sn-btn-sm" onClick={() => setPreview(t.enabled ? t.slug : null)}>预览</button>
@@ -195,9 +199,6 @@ export function ThemeMarket() {
         {list.isError && <span className="adm-error">列表载入失败（登录可能已失效）</span>}
       </section>
 
-      <span className="adm-hint">
-        在 <Link to="/articles" className="adm-inline-link">创作管理</Link> 的「预览风格」下拉中选择这里的风格并保存文章，前台详情页即按该风格渲染。
-      </span>
       {msg && <div className={`adm-toast${msg.includes('失败') || msg.includes('请选择') || msg.includes('请填写') ? ' adm-toast--err' : ''}`}>{msg}</div>}
     </div>
   );
