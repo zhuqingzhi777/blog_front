@@ -3,16 +3,17 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Login, Workbench } from './pages';
 
 function Guard({ children }: { children: ReactNode }) {
-  return localStorage.getItem('stacknote.token') ? <>{children}</> : <Navigate to="/admin/login" replace />;
+  return localStorage.getItem('stacknote.token') ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
+/** basename=/admin，故这里的路径均为去掉前缀后的站内路由 */
 export default function App() {
   return (
     <Routes>
-      <Route path="/admin/login" element={<Login />} />
-      <Route path="/admin/articles" element={<Guard><Workbench /></Guard>} />
-      <Route path="/admin/editor/:id" element={<Guard><Workbench /></Guard>} />
-      <Route path="*" element={<Navigate to="/admin/articles" replace />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/articles" element={<Guard><Workbench /></Guard>} />
+      <Route path="/editor/:id" element={<Guard><Workbench /></Guard>} />
+      <Route path="*" element={<Navigate to="/articles" replace />} />
     </Routes>
   );
 }

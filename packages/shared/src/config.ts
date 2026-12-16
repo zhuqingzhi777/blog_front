@@ -4,8 +4,10 @@ export const SITE = {
   nameEn: 'StackNote',
   description: '技术资料分享与知识沉淀',
   apiBase: '/api',
+  /** 前后台同域：后台挂在 /admin/ 下，localStorage 共享，无需再改 hosts 访问 admin.stacknote.local */
   adminBase: '/admin',
-  archiveBase: '/archive',
+  /** 全部文章列表页；已移除「归档」栏目（评估见 docs/06 第 10 章） */
+  articlesBase: '/articles',
   mediaBase: '/media',
   /** nginx /media/ 反代到 minio 根，故完整 URL = /media/<bucket>/<cover_key> */
   mediaBucket: 'blog-media',

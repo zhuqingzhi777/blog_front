@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  SITE, STATUS_TONE, api, coverUrl,
+  MAX_UPLOAD_BYTES, SITE, STATUS_TONE, api, coverUrl, emitAuth, formatBytes, uploadWithProgress,
   type ArticleAdminVO, type ArticleDetailVO, type ArticleSaveReq, type ArticleStatus,
   type CategoryVO, type LoginVO, type PageVO, type TagVO, type UploadVO,
 } from '@stacknote/shared';
@@ -41,7 +41,8 @@ export function Login() {
     try {
       const r = await api.post<LoginVO>('/admin/login', { username, password });
       localStorage.setItem(TOKEN_KEY, r.token);
-      nav('/admin/articles', { replace: true });
+      emitAuth();
+      nav('/articles', { replace: true });
     } catch (e) { setErr(msgOf(e)); }
     finally { setBusy(false); }
   };
@@ -58,12 +59,14 @@ export function Login() {
       </label>
       {err && <span className="adm-error">{err}</span>}
       <button className="sn-btn sn-btn-primary" disabled={busy}>{busy ? '登录中…' : '登录'}</button>
+      <a href="/" className="adm-hint" style={{ textAlign: 'center' }}>← 返回站点</a>
     </form>
   );
 }
 
 type Form = { title: string; summary: string; categoryId: string; tagIds: number[]; coverKey: string };
 const EMPTY_FORM: Form = { title: '', summary: '', categoryId: '', tagIds: [], coverKey: '' };
+type Progress = { pct: number; loaded: number; total: number };
 
 /** 三栏写作台：状态筛选 / Vditor 主区 / 发布设置（对应 Ardot 后台写作台设计稿） */
 export function Workbench() {
@@ -76,6 +79,8 @@ export function Workbench() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [newCat, setNewCat] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<Progress>({ pct: 0, loaded: 0, total: 0 });
 
   const holder = useRef<HTMLDivElement>(null);
   const vd = useRef<ReturnType<typeof createEditor> | null>(null);
@@ -153,7 +158,7 @@ export function Workbench() {
       if (id === 'new' || !id) {
         const d = await api.post<ArticleDetailVO>('/admin/articles', req);
         refreshList();
-        nav(`/admin/editor/${d.id}`);
+        nav(`/editor/${d.id}`);
         setMsg('草稿已创建');
       } else {
         const d = await api.put<ArticleDetailVO>(`/admin/articles/${id}`, req);
@@ -175,15 +180,29 @@ export function Workbench() {
     finally { setBusy(false); }
   };
 
+  /** 上传前预检大小与类型，再用 XHR 拿进度；失败信息由 api.ts 统一给出可读口径 */
   const onCover = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
+    e.target.value = '';
     if (!f) return;
-    const fd = new FormData(); fd.append('file', f);
+    if (!/\.(jpe?g|png|webp|gif)$/i.test(f.name)) {
+      setMsg('封面上传失败：仅支持 JPG / PNG / WebP / GIF');
+      return;
+    }
+    if (f.size > MAX_UPLOAD_BYTES) {
+      setMsg(`封面上传失败：图片 ${formatBytes(f.size)} 超过 ${formatBytes(MAX_UPLOAD_BYTES)} 上限，请压缩后再试`);
+      return;
+    }
+    setUploading(true);
+    setProgress({ pct: 0, loaded: 0, total: f.size });
+    setMsg(`正在上传封面（${formatBytes(f.size)}）…`);
     try {
-      const r = await api.post<UploadVO>('/admin/uploads/image', fd);
+      const r = await uploadWithProgress<UploadVO>('/admin/uploads/image', f,
+        (pct, loaded, total) => setProgress({ pct, loaded, total }));
       patch({ coverKey: r.objectKey });      // cover_key 存 object key，不是 url
-      setMsg('封面已上传，保存文章后生效');
+      setMsg(`封面已上传（${formatBytes(f.size)}），保存文章后生效`);
     } catch (err) { setMsg(`封面上传失败：${msgOf(err)}`); }
+    finally { setUploading(false); }
   };
 
   const addCategory = async () => {
@@ -201,7 +220,11 @@ export function Workbench() {
   const toggleTag = (tid: number) =>
     patch({ tagIds: form.tagIds.includes(tid) ? form.tagIds.filter((x) => x !== tid) : [...form.tagIds, tid] });
 
-  const logout = () => { localStorage.removeItem(TOKEN_KEY); nav('/admin/login', { replace: true }); };
+  const logout = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    emitAuth();
+    nav('/login', { replace: true });
+  };
   const status = detail?.status as ArticleStatus | undefined;
 
   return (
@@ -210,6 +233,7 @@ export function Workbench() {
         <span className="adm-top-title">{SITE.name} · 写作台</span>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           {status && <span className="adm-status" data-tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</span>}
+          <a href="/" className="adm-hint">查看站点</a>
           <button className="sn-btn sn-btn-ghost sn-btn-sm" onClick={logout}>退出</button>
         </div>
       </div>
@@ -223,11 +247,11 @@ export function Workbench() {
               </button>
             ))}
           </div>
-          <button className="sn-btn sn-btn-primary sn-btn-sm" onClick={() => nav('/admin/editor/new')}>＋ 新建文章</button>
+          <button className="sn-btn sn-btn-primary sn-btn-sm" onClick={() => nav('/editor/new')}>＋ 新建文章</button>
           {listQuery.isLoading ? <span className="adm-hint">载入中…</span> :
             (listQuery.data?.list ?? []).map((a) => (
               <button key={a.id} className="adm-item" aria-current={id === String(a.id)}
-                onClick={() => nav(`/admin/editor/${a.id}`)}>
+                onClick={() => nav(`/editor/${a.id}`)}>
                 {a.title}
                 <span className="adm-hint" style={{ display: 'block' }}>{STATUS_LABEL[a.status]}</span>
               </button>
@@ -246,16 +270,27 @@ export function Workbench() {
 
         <aside className="adm-col">
           <span className="adm-label">发布设置</span>
-          <label className="adm-cover-box">
+          <label className={`adm-cover-box${uploading ? ' adm-cover-box--busy' : ''}`}>
             {form.coverKey
               ? <img src={coverUrl(form.coverKey) ?? ''} alt="封面预览" />
               : <>
-                  <span style={{ fontSize: 13, color: 'var(--color-fg)' }}>上传封面图</span>
-                  <span className="adm-hint">必填 · 16:9 · 写入 cover_key</span>
+                  <span style={{ fontSize: 13, color: 'var(--color-fg)' }}>{uploading ? '正在上传…' : '上传封面图'}</span>
+                  <span className="adm-hint">必填 · 16:9 · JPG/PNG/WebP/GIF · ≤{formatBytes(MAX_UPLOAD_BYTES)}</span>
                 </>}
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={onCover} />
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={uploading} onChange={onCover} />
           </label>
-          {form.coverKey && <span className="adm-hint">已选：{form.coverKey}</span>}
+          {uploading && (
+            <div className="adm-upload">
+              <div className="adm-upload-row">
+                <span className="adm-hint">上传中 {progress.pct}%</span>
+                <span className="adm-hint">{formatBytes(progress.loaded)} / {formatBytes(progress.total)}</span>
+              </div>
+              <div className="adm-progress"><div className="adm-progress-fill" style={{ width: `${progress.pct}%` }} /></div>
+            </div>
+          )}
+          {form.coverKey
+            ? <span className="adm-hint">已选：{form.coverKey}（保存后生效）</span>
+            : !uploading && <span className="adm-hint">未上传封面无法发布（42201），草稿可先保存</span>}
 
           <label className="adm-field">摘要
             <textarea className="adm-textarea" value={form.summary} onChange={(e) => patch({ summary: e.target.value })} />

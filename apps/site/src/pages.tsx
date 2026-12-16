@@ -56,8 +56,8 @@ export function Home() {
               {'这里存放可以反复查阅的笔记，而不是转瞬即逝的结论。\n从渲染流程、工程化设计体系，到每一次真实排查记录。'}
             </p>
             <div className="sn-cta-row">
-              <Link to={featured ? `/articles/${featured.slug}` : '/archive'} className="sn-btn sn-btn-primary">阅读最新文章</Link>
-              <Link to="/archive" className="sn-btn sn-btn-ghost">查看归档</Link>
+              <Link to={featured ? `/articles/${featured.slug}` : SITE.articlesBase} className="sn-btn sn-btn-primary">阅读最新文章</Link>
+              <Link to={SITE.articlesBase} className="sn-btn sn-btn-ghost">查看全部</Link>
             </div>
             <span className="sn-hero-meta">
               {total} 篇文章 &nbsp;·&nbsp; {categories.data?.length ?? 0} 个专栏 &nbsp;·&nbsp; 持续更新
@@ -72,7 +72,7 @@ export function Home() {
               <span className="sn-eyebrow">Featured Writing</span>
               <h2 className="sn-section-title">最近写作</h2>
             </div>
-            <Link to="/archive" className="sn-text-link">查看归档</Link>
+            <Link to={SITE.articlesBase} className="sn-text-link">查看全部</Link>
           </div>
 
           <div className="sn-chips">
@@ -112,8 +112,8 @@ export function Home() {
   );
 }
 
-/** 归档 / 分类 / 标签筛选页 */
-export function Archive() {
+/** 全部文章：分页 / 标签 / 分类筛选页（已合并原「归档」栏目） */
+export function AllArticles() {
   const [params, setParams] = useSearchParams();
   const tag = params.get('tag') ?? '';
   const category = params.get('category') ?? '';
@@ -133,10 +133,10 @@ export function Archive() {
 
   return (
     <>
-      <SiteHeader active="archive" />
+      <SiteHeader active="articles" />
       <main>
         <div className="sn-archive-head">
-          <span className="sn-eyebrow">Archive</span>
+          <span className="sn-eyebrow">All Articles</span>
           <h1 className="sn-archive-title">{tag ? `标签：${tag}` : category ? `专栏：${category}` : '全部文章'}</h1>
           <span className="sn-meta">共 {data?.total ?? 0} 篇 · 按发布时间倒序</span>
         </div>
@@ -148,7 +148,7 @@ export function Archive() {
                 onClick={() => setParam('tag', tag === t.slug ? null : t.slug)}>{t.name}</button>
             ))}
           </div>
-          {isLoading ? <Loading /> : isError ? <Loading text="归档载入失败" /> : (
+          {isLoading ? <Loading /> : isError ? <Loading text="文章列表载入失败" /> : (
             <div className="sn-list">
               {(data?.list ?? []).map((a) => <ArticleRow key={a.id} article={a} />)}
               {(!data || data.list.length === 0) && <div className="sn-empty">暂无已发布的文章</div>}
@@ -193,7 +193,7 @@ export function Article() {
       <main>
         {isLoading ? <Loading /> : isError || !data ? (
           <div className="sn-archive-head"><h1 className="sn-archive-title">文章不存在</h1>
-            <Link to="/archive" className="sn-text-link" style={{ alignSelf: 'flex-start' }}>返回归档</Link></div>
+            <Link to={SITE.articlesBase} className="sn-text-link" style={{ alignSelf: 'flex-start' }}>返回全部文章</Link></div>
         ) : (
           <>
             <div className="sn-article-head">

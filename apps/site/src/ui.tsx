@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SITE, coverUrl } from '@stacknote/shared';
+import { AUTH_EVENT, SITE, coverUrl } from '@stacknote/shared';
 import type { ArticleListItemVO } from '@stacknote/shared';
 
 /** 兼容 Jackson 的 ISO 字符串与 [y,m,d,...] 数组两种时间序列化 */
@@ -26,16 +27,39 @@ export function Cover({ url, className = '', label = '封面图 16:9 · 必填' 
   );
 }
 
-export function SiteHeader({ active }: { active?: 'home' | 'articles' | 'archive' }) {
+/** 同域后 localStorage 共享：后台登录/退出触发 AUTH_EVENT，storage/focus 兜底 */
+function useLoggedIn() {
+  const [v, setV] = useState(() => !!localStorage.getItem('stacknote.token'));
+  useEffect(() => {
+    const sync = () => setV(!!localStorage.getItem('stacknote.token'));
+    window.addEventListener(AUTH_EVENT, sync);
+    window.addEventListener('storage', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.removeEventListener(AUTH_EVENT, sync);
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, []);
+  return v;
+}
+
+export function SiteHeader({ active }: { active?: 'home' | 'articles' }) {
+  const logged = useLoggedIn();
   return (
     <header className="sn-header">
       <Link to="/" className="sn-brand">{SITE.name} {SITE.nameEn}</Link>
       <nav className="sn-nav">
         <Link to="/" aria-current={active === 'home' ? 'page' : undefined}>首页</Link>
-        <Link to="/archive" aria-current={active === 'articles' || active === 'archive' ? 'page' : undefined}>文章</Link>
-        <Link to="/archive">归档</Link>
+        <Link to={SITE.articlesBase} aria-current={active === 'articles' ? 'page' : undefined}>文章</Link>
       </nav>
-      <div className="sn-avatar" aria-hidden="true" />
+      {/* 后台是独立 HTML 应用，必须用原生 a 整页导航，不能用 React Router 的 Link */}
+      <div className="sn-account">
+        <a href={logged ? `${SITE.adminBase}/articles` : `${SITE.adminBase}/login`} className="sn-account-link">
+          {logged ? '进入写作台' : '登录'}
+        </a>
+        <span className={`sn-avatar${logged ? ' sn-avatar--on' : ''}`} aria-hidden="true" />
+      </div>
     </header>
   );
 }
@@ -51,7 +75,7 @@ export function SiteFooter() {
           </div>
           <nav className="sn-footer-nav">
             <Link to="/">首页</Link>
-            <Link to="/archive">归档</Link>
+            <Link to={SITE.articlesBase}>全部文章</Link>
           </nav>
         </div>
         <div className="sn-footer-copyright">© 2026 StackNote · Vditor + MinIO 驱动</div>

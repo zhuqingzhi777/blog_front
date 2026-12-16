@@ -63,6 +63,10 @@ img { display: block; max-width: 100%; }
 .sn-nav a { font-size: 13px; color: var(--color-muted); transition: color .15s; }
 .sn-nav a:hover, .sn-nav a[aria-current="page"] { color: var(--color-fg); }
 .sn-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--color-dark); flex: none; }
+.sn-avatar--on { box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-border-strong); }
+.sn-account { display: flex; align-items: center; gap: 12px; flex: none; }
+.sn-account-link { font-size: 13px; color: var(--color-muted); transition: color .15s; }
+.sn-account-link:hover { color: var(--color-fg); }
 
 /* ---------------- buttons ---------------- */
 .sn-btn {
@@ -216,6 +220,12 @@ img { display: block; max-width: 100%; }
 .adm-login { max-width: 380px; margin: 96px auto; display: flex; flex-direction: column; gap: 16px; padding: 32px; border: 1px solid var(--color-border); background: var(--color-surface); border-radius: var(--radius); }
 .adm-error { font-size: 12px; color: var(--tone-danger); }
 .adm-note { font-size: 11px; line-height: 1.8; color: var(--color-faint); white-space: pre-line; }
+/* 封面上传：状态、大小与进度 */
+.adm-cover-box--busy { opacity: .62; cursor: progress; }
+.adm-upload { display: flex; flex-direction: column; gap: 6px; }
+.adm-upload-row { display: flex; justify-content: space-between; align-items: center; }
+.adm-progress { height: 4px; border-radius: 2px; background: var(--color-border); overflow: hidden; }
+.adm-progress-fill { height: 100%; background: var(--color-fg); transition: width .15s linear; }
 
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 1100px) {
