@@ -1,0 +1,14 @@
+/* 8px 栅格 + 三档状态色；前后台共用 */
+:root {
+  --space-1: 8px; --space-2: 16px; --space-3: 24px; --space-4: 32px;
+  --font-body: 15px/1.7 system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+  --font-mono: 13px/1.6 ui-monospace, "JetBrains Mono", Consolas, monospace;
+  --color-bg: #ffffff; --color-fg: #1f2328; --color-muted: #656d76;
+  --color-border: #d0d7de; --color-accent: #0969da;
+  --tone-warning: #bf8700; --tone-success: #1a7f37; --tone-danger: #cf222e;
+  --radius: 6px;
+}
+[data-theme="dark"] {
+  --color-bg: #0d1117; --color-fg: #e6edf3; --color-muted: #8b949e;
+  --color-border: #30363d; --color-accent: #58a6ff;
+}
