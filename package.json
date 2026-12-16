@@ -10,5 +10,7 @@
     "build": "pnpm build:site && pnpm build:admin",
     "typecheck": "pnpm -r exec tsc --noEmit"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }
