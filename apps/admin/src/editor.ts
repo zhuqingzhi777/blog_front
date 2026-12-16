@@ -19,10 +19,10 @@ export function createEditor(element: HTMLElement): Vditor {
       handler(files: File[]): string | null | Promise<string> | Promise<null> {
         const fd = new FormData();
         files.forEach((f) => fd.append('file', f));
-        return api.post<UploadVO>('/admin/uploads/image', fd)
+        const result = api.post<UploadVO>('/admin/uploads/image', fd)
           .then((r) => r.url)
-          .catch((e) => { console.error('[stacknote] 图片上传失败', e); return null; })
-          as Promise<string> | Promise<null>;
+          .catch((e) => { console.error('[stacknote] 图片上传失败', e); return null; });
+        return result as Promise<string> | Promise<null>;
       },
       linkToImgUrl: `${SITE.apiBase}/admin/uploads/image`,
     },
