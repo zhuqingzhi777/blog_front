@@ -1,4 +1,5 @@
 import Vditor from 'vditor';
+import 'vditor/dist/index.css';
 import { api, SITE, type UploadVO } from '@stacknote/shared';
 
 /**
@@ -6,11 +7,14 @@ import { api, SITE, type UploadVO } from '@stacknote/shared';
  * 会破坏后端统一响应体 Result<T>，故改用 upload.handler 自定义（见详细设计 §3.5）。
  * I4 迭代把 preview 预览切到 shared 的 renderMarkdown，保证与前台一致（NFR-06）。
  */
-export function createEditor(element: HTMLElement): Vditor {
-  return new Vditor(element, {
+export function createEditor(element: HTMLElement, onReady?: (v: Vditor) => void): Vditor {
+  let instance: Vditor | undefined;
+  instance = new Vditor(element, {
     height: 640,
     mode: 'ir',
     cache: { enable: false },
+    // Vditor 异步初始化，setValue 必须等 after；闭包捕获已赋值的实例
+    after: () => { if (instance) onReady?.(instance); },
     preview: { markdown: { toc: true } },
     upload: {
       accept: 'image/jpeg,image/png,image/webp,image/gif',
@@ -27,4 +31,5 @@ export function createEditor(element: HTMLElement): Vditor {
       linkToImgUrl: `${SITE.apiBase}/admin/uploads/image`,
     },
   });
+  return instance!;
 }

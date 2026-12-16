@@ -1,23 +1,18 @@
-import { Link, Route, Routes } from 'react-router-dom';
-import { SITE } from '@stacknote/shared';
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Login, Workbench } from './pages';
 
-function Placeholder({ title }: { title: string }) {
-  return <main style={{ padding: 'var(--space-4)' }}><h1>{title}</h1><p>页面骨架，I4 迭代实现。</p></main>;
+function Guard({ children }: { children: ReactNode }) {
+  return localStorage.getItem('stacknote.token') ? <>{children}</> : <Navigate to="/admin/login" replace />;
 }
 
 export default function App() {
   return (
-    <>
-      <header style={{ padding: 'var(--space-2)', borderBottom: '1px solid var(--color-border)' }}>
-        <strong>{SITE.name} · 后台</strong>{' '}
-        <Link to="/admin/articles">文章管理</Link>
-      </header>
-      <Routes>
-        <Route path="/admin/login" element={<Placeholder title="登录" />} />
-        <Route path="/admin/articles" element={<Placeholder title="文章列表与状态筛选" />} />
-        <Route path="/admin/editor/:id" element={<Placeholder title="Vditor MD 编辑器" />} />
-        <Route path="*" element={<Placeholder title="404" />} />
-      </Routes>
-    </>
+    <Routes>
+      <Route path="/admin/login" element={<Login />} />
+      <Route path="/admin/articles" element={<Guard><Workbench /></Guard>} />
+      <Route path="/admin/editor/:id" element={<Guard><Workbench /></Guard>} />
+      <Route path="*" element={<Navigate to="/admin/articles" replace />} />
+    </Routes>
   );
 }

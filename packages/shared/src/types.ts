@@ -13,6 +13,10 @@ export interface ArticleSaveReq {
   title: string; slug?: string; summary: string; contentMd: string;
   coverKey?: string; categoryId: number; tagIds: number[]; version?: number;
 }
+export interface ArticleAdminVO {
+  id: number; title: string; slug: string; status: ArticleStatus;
+  version: number; categoryId: number; publishedAt: string; updatedAt: string;
+}
 export interface PageVO<T> { list: T[]; total: number; page: number; size: number }
 export interface UploadVO { url: string; objectKey: string }
 export interface LoginVO { token: string; expiresIn: number; nickname: string }

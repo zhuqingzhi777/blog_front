@@ -15,11 +15,9 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       ...init.headers,
     },
   });
-  if (res.status === 401) {
-    localStorage.removeItem('stacknote.token');
-    throw new ApiError(40100, '登录已失效');
-  }
   const body = (await res.json()) as Result<T>;
+  if (res.status === 401) localStorage.removeItem('stacknote.token');
+  // 透传后端 message（如「用户名或密码错误」「发布前必须上传封面图」），不覆盖为通用文案
   if (body.code !== 0) throw new ApiError(body.code, body.message);
   return body.data;
 }

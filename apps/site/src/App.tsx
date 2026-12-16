@@ -1,26 +1,21 @@
-import { Link, Route, Routes } from 'react-router-dom';
-import { SITE } from '@stacknote/shared';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Archive, Article, Home, NotFound } from './pages';
 
-function Placeholder({ title }: { title: string }) {
-  return <main style={{ padding: 'var(--space-4)' }}><h1>{title}</h1><p>页面骨架，I3 迭代实现。</p></main>;
+/** /categories/:slug 归一到归档页的 category 查询参数，避免重复列表实现 */
+function CategoryRedirect() {
+  const { slug = '' } = useParams();
+  return <Navigate to={`/archive?category=${encodeURIComponent(slug)}`} replace />;
 }
 
 export default function App() {
   return (
-    <>
-      <header style={{ padding: 'var(--space-2)', borderBottom: '1px solid var(--color-border)' }}>
-        <strong>{SITE.name}</strong>{' '}
-        <Link to="/">首页</Link>{' '}
-        <Link to="/articles">文章</Link>{' '}
-        <Link to="/categories">分类</Link>
-      </header>
-      <Routes>
-        <Route path="/" element={<Placeholder title="首页 · 分类文章卡片" />} />
-        <Route path="/articles" element={<Placeholder title="文章列表" />} />
-        <Route path="/categories/:slug" element={<Placeholder title="分类文章列表" />} />
-        <Route path="/articles/:slug" element={<Placeholder title="文章详情（MD 渲染）" />} />
-        <Route path="*" element={<Placeholder title="404" />} />
-      </Routes>
-    </>
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/archive" element={<Archive />} />
+      <Route path="/articles" element={<Archive />} />
+      <Route path="/categories/:slug" element={<CategoryRedirect />} />
+      <Route path="/articles/:slug" element={<Article />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 }

@@ -5,8 +5,15 @@ export const SITE = {
   description: '技术资料分享与知识沉淀',
   apiBase: '/api',
   adminBase: '/admin',
+  archiveBase: '/archive',
   mediaBase: '/media',
+  /** nginx /media/ 反代到 minio 根，故完整 URL = /media/<bucket>/<cover_key> */
+  mediaBucket: 'blog-media',
 } as const;
+
+/** cover_key 存的是 MinIO object key；缺封面返回 null，由调用方决定是否占位 */
+export const coverUrl = (key?: string | null): string | null =>
+  key ? `${SITE.mediaBase}/${SITE.mediaBucket}/${key}` : null;
 
 /** 状态色仅三档 + 删除态，避免色板膨胀 */
 export const STATUS_TONE = {
