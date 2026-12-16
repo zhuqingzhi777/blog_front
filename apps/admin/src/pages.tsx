@@ -9,6 +9,8 @@ import {
 } from '@stacknote/shared';
 import { TOKEN_KEY } from './shell';
 import { createEditor } from './editor';
+import { guardLinkClick, setEditDirty, setLeaveHandler } from './guard';
+import { uploadsInFlight, waitForMediaUploads } from './media';
 import { Hint } from './hint';
 import { Modal } from './modal';
 
@@ -80,6 +82,7 @@ export function CreationWorkbench() {
   const [progress, setProgress] = useState<Progress>({ pct: 0, loaded: 0, total: 0 });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
   const [mdDirty, setMdDirty] = useState(false);
   /** 上次保存/载入的表单快照：用 state 保证首屏就能算出 dirty=false（保存按钮初始禁用） */
   const [savedForm, setSavedForm] = useState<Form>(EMPTY_FORM);
@@ -88,6 +91,7 @@ export function CreationWorkbench() {
   const holder = useRef<HTMLDivElement>(null);
   const editorCol = useRef<HTMLElement | null>(null);
   const vd = useRef<ReturnType<typeof createEditor> | null>(null);
+  const saving = useRef(false);
   const ready = useRef(false);
   const pendingMd = useRef('');
 
@@ -105,7 +109,7 @@ export function CreationWorkbench() {
     vd.current = createEditor(holder.current, (v) => {
       ready.current = true;
       if (pendingMd.current) v.setValue(pendingMd.current);
-    }, (md) => setMdDirty(md !== baselineMd.current));
+    }, (md) => setMdDirty(md !== baselineMd.current), setMsg);
     return () => { ready.current = false; vd.current = null; };
   }, []);
 
@@ -159,6 +163,13 @@ export function CreationWorkbench() {
   const dirty = mdDirty || !sameForm(form, savedForm);
   const status = detail?.status as ArticleStatus | undefined;
 
+  /** 站内导航守卫：侧栏菜单、退出登录、返回台账在有未保存修改时统一弹确认 */
+  useEffect(() => { setEditDirty(dirty); }, [dirty]);
+  useEffect(() => {
+    setLeaveHandler((to) => { setLeaveTarget(to); setLeaveOpen(true); });
+    return () => { setLeaveHandler(null); setEditDirty(false); };
+  }, []);
+
   /** 离开或关闭页面时兜底提醒，避免误丢未保存内容 */
   useEffect(() => {
     if (!dirty) return;
@@ -169,14 +180,18 @@ export function CreationWorkbench() {
 
   const buildReq = (): ArticleSaveReq | null => {
     if (!form.title.trim()) { setMsg('标题不能为空'); return null; }
-    if (!form.categoryId) { setMsg('请先到「分类管理」新建分类'); return null; }
+    // 分类选择器在发布设置弹窗内，用户直接点「保存」时不能因未选分类而卡住不发请求：
+    // 后端 categoryId 非空，故未选时采用第一个分类并回显到表单
+    const categoryId = form.categoryId || String(catQuery.data?.[0]?.id ?? '');
+    if (!categoryId) { setMsg('请先到「分类管理」新建分类'); return null; }
+    if (!form.categoryId) patch({ categoryId });
     const md = vd.current?.getValue() ?? '';
     if (!md.trim()) { setMsg('正文不能为空'); return null; }
     return {
       title: form.title.trim(), summary: form.summary,
       contentMd: md, coverKey: form.coverKey || undefined,
       themeSlug: form.themeSlug || undefined,
-      categoryId: Number(form.categoryId), tagIds: form.tagIds,
+      categoryId: Number(categoryId), tagIds: form.tagIds,
       version: detail?.version,
     };
   };
@@ -186,9 +201,14 @@ export function CreationWorkbench() {
    * 新建/草稿落到草稿，已发布文章保存后仍在已发布。
    */
   const save = async (redirectNew = true): Promise<ArticleDetailVO | null> => {
-    const req = buildReq(); if (!req) return null;
+    if (saving.current) return null;
+    saving.current = true;
     setBusy(true);
     try {
+      // 先等本地占位图上传完成并替换成 /media/ 远端地址，避免 blob: 写进文章或重复上传
+      if (uploadsInFlight()) setMsg('正在等待图片上传完成…');
+      await waitForMediaUploads();
+      const req = buildReq(); if (!req) return null;
       if (id === 'new' || !id) {
         const d = await api.post<ArticleDetailVO>('/admin/articles', req);
         refreshLedger();
@@ -207,7 +227,7 @@ export function CreationWorkbench() {
       refreshLedger(); setMsg('已保存');
       return d;
     } catch (e) { setMsg(`保存失败：${msgOf(e)}`); return null; }
-    finally { setBusy(false); }
+    finally { setBusy(false); saving.current = false; }
   };
 
   /** 发布设置内的「发布 / 撤回」：先落盘设置与正文，再做状态迁移 */
@@ -252,14 +272,15 @@ export function CreationWorkbench() {
   const toggleTag = (tid: number) =>
     patch({ tagIds: form.tagIds.includes(tid) ? form.tagIds.filter((x) => x !== tid) : [...form.tagIds, tid] });
 
-  /** 返回台账：有未保存修改时先问「是否保存为草稿」 */
-  const goLedger = (e?: ReactMouseEvent) => {
-    if (dirty) { e?.preventDefault(); setLeaveOpen(true); return; }
-    nav('/articles/drafts');
+  /** 返回台账与侧栏菜单切换共用同一守卫弹窗，最终按目标地址离开 */
+  const goLedger = (e: ReactMouseEvent) => guardLinkClick(e, '/articles/drafts');
+  const leave = (to: string | null) => {
+    setLeaveOpen(false); setLeaveTarget(null);
+    nav(to || '/articles/drafts');
   };
   const saveAndLeave = async () => {
     const d = await save(false);
-    if (d) { setLeaveOpen(false); nav('/articles/drafts'); }
+    if (d) leave(leaveTarget);
   };
 
   return (
@@ -305,7 +326,7 @@ export function CreationWorkbench() {
                 ? <img src={coverUrl(form.coverKey) ?? ''} alt="封面预览" />
                 : <>
                     <span style={{ fontSize: 13, color: 'var(--color-fg)' }}>{uploading ? '正在上传…' : '上传封面图'}</span>
-                    <span className="adm-hint">必填 · 16:9 · JPG/PNG/WebP/GIF · ≤{formatBytes(MAX_UPLOAD_BYTES)}</span>
+                    <span className="adm-hint">必填 · 16:9 · JPG/PNG/WebP/GIF · ≤{(MAX_UPLOAD_BYTES / 1024 / 1024).toFixed(0)}MB</span>
                   </>}
               <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={uploading} onChange={onCover} />
             </label>
@@ -359,19 +380,20 @@ export function CreationWorkbench() {
       )}
 
       {leaveOpen && (
-        <Modal title="未保存的修改" onClose={() => setLeaveOpen(false)}
+        <Modal title="未保存的修改" onClose={() => { setLeaveOpen(false); setLeaveTarget(null); }}
           footer={<>
-            <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => setLeaveOpen(false)}>取消</button>
             <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy}
-              onClick={() => { setLeaveOpen(false); nav('/articles/drafts'); }}>不保存</button>
+              onClick={() => { setLeaveOpen(false); setLeaveTarget(null); }}>取消</button>
+            <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy}
+              onClick={() => leave(leaveTarget)}>不保存</button>
             <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy} onClick={saveAndLeave}>
-              {status === 'PUBLISHED' ? '保存并返回' : '保存为草稿'}
+              {status === 'PUBLISHED' ? '保存并离开' : '保存为草稿'}
             </button>
           </>}>
           <span className="adm-hint">
             {status === 'PUBLISHED'
-              ? '有未保存的修改，是否保存后返回台账？'
-              : '有未保存的修改，是否保存为草稿？'}
+              ? '有未保存的修改，是否保存后离开当前页面？'
+              : '有未保存的修改，是否保存为草稿后离开？'}
           </span>
         </Modal>
       )}

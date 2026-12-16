@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SITE, emitAuth } from '@stacknote/shared';
+import { guardAction, guardLinkClick } from './guard';
 
 export type ModuleKey = 'creation' | 'categories' | 'themes';
 export type SubKey = 'new' | 'drafts' | 'published' | 'deleted';
@@ -9,7 +10,6 @@ type Sub = { key: SubKey; label: string; to: string };
 type Module = { key: ModuleKey; label: string; to: string; hint: string; subs?: Sub[] };
 
 const SUBS: Sub[] = [
-  { key: 'new', label: '新的创作', to: '/articles/new' },
   { key: 'drafts', label: '草稿箱', to: '/articles/drafts' },
   { key: 'published', label: '已发布', to: '/articles/published' },
   { key: 'deleted', label: '已删除', to: '/articles/deleted' },
@@ -46,7 +46,10 @@ export function AdminShell({ active, children }: { active: ModuleKey; children: 
   const [groupOpen, setGroupOpen] = useState(true);
   const current = MODULES.find((m) => m.key === active)!;
   const sub = SUBS.find((s) => location.pathname === s.to);
-  const subLabel = sub?.label ?? (location.pathname.startsWith('/editor/') ? '编辑文章' : '');
+  const subLabel = sub?.label
+    || (location.pathname === '/articles/new' ? '新的创作' : '')
+    || (location.pathname.startsWith('/editor/') ? '编辑文章' : '')
+    || '';
 
   useEffect(() => { if (active === 'creation') setGroupOpen(true); }, [active]);
 
@@ -55,11 +58,11 @@ export function AdminShell({ active, children }: { active: ModuleKey; children: 
     setCollapsed(next);
     localStorage.setItem(RAIL_KEY, next ? 'collapsed' : 'expanded');
   };
-  const logout = () => {
+  const logout = () => guardAction('/login', () => {
     localStorage.removeItem(TOKEN_KEY);
     emitAuth();
     nav('/login', { replace: true });
-  };
+  });
   return (
     <div className="adm-shell">
       <header className="adm-top">
@@ -89,7 +92,13 @@ export function AdminShell({ active, children }: { active: ModuleKey; children: 
                   <button type="button" title={`${m.label} · ${m.hint}`}
                     className={`adm-rail-link adm-rail-parent${active === m.key ? ' adm-rail-parent--active' : ''}`}
                     aria-expanded={!collapsed && groupOpen && active === m.key}
-                    onClick={() => (collapsed ? toggleRail() : setGroupOpen((v) => !v))}>
+                    onClick={() => {
+                      // 从其它模块点「创作管理」应直接进入该模块并展开子菜单；
+                      // 已在本模块时只切换子菜单折叠状态
+                      if (collapsed) { toggleRail(); guardAction(m.to, () => nav(m.to)); return; }
+                      if (active === m.key) setGroupOpen((v) => !v);
+                      else guardAction(m.to, () => { setGroupOpen(true); nav(m.to); });
+                    }}>
                     <span className="adm-rail-icon"><ModuleIcon k={m.key} /></span>
                     <span className="adm-rail-text">
                       <span>{m.label}</span>
@@ -101,6 +110,7 @@ export function AdminShell({ active, children }: { active: ModuleKey; children: 
                   </button>
                   {!collapsed && groupOpen && active === m.key && m.subs.map((s) => (
                     <Link key={s.key} to={s.to} className={`adm-rail-sub${sub?.key === s.key ? ' adm-rail-sub--on' : ''}`}
+                      onClick={(e) => guardLinkClick(e, s.to)}
                       aria-current={sub?.key === s.key ? 'page' : undefined}>
                       {s.label}
                     </Link>
@@ -108,6 +118,7 @@ export function AdminShell({ active, children }: { active: ModuleKey; children: 
                 </>
               ) : (
                 <Link to={m.to} title={`${m.label} · ${m.hint}`}
+                  onClick={(e) => guardLinkClick(e, m.to)}
                   className={`adm-rail-link${active === m.key ? ' adm-rail-link--on' : ''}`}
                   aria-current={active === m.key ? 'page' : undefined}>
                   <span className="adm-rail-icon"><ModuleIcon k={m.key} /></span>

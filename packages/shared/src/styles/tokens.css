@@ -255,7 +255,7 @@ img { display: block; max-width: 100%; }
   background: var(--color-bg-subtle); display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 8px; cursor: pointer; overflow: hidden; position: relative; text-align: center;
 }
-.adm-cover-box img { width: 100%; height: 100%; object-fit: cover; }
+.adm-cover-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .adm-actions { display: flex; flex-direction: column; gap: 8px; }
 .adm-actions .sn-btn { width: 100%; }
 .adm-login { max-width: 380px; margin: 96px auto; display: flex; flex-direction: column; gap: 16px; padding: 32px; border: 1px solid var(--color-border); background: var(--color-surface); border-radius: var(--radius); }
@@ -335,10 +335,13 @@ h1.adm-title-line, .adm-page-title.adm-title-line { display: flex; width: fit-co
 .adm-modal--wide { width: min(980px, 100%); }
 /* 发布设置：字段纵向依次排列，窗口最大不超过 80vh，超出由 body 内部滚动 */
 .adm-modal--settings { max-height: 80vh; }
-.adm-modal--settings .adm-modal-body { gap: 10px; padding: 16px 20px; }
-.adm-modal--settings .adm-modal-col { gap: 8px; }
-.adm-modal--settings .adm-cover-box { height: 92px; }
-.adm-modal--settings .adm-textarea { min-height: 56px; }
+.adm-modal--settings .adm-modal-body { gap: 6px; padding: 10px 20px; }
+.adm-modal--settings .adm-modal-col { gap: 5px; }
+/* 封面固定 16:9 居中，不随弹窗宽度拉满整行 */
+.adm-modal--settings .adm-cover-box {
+  width: 224px; max-width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 0 auto;
+}
+.adm-modal--settings .adm-textarea { min-height: 44px; }
 .adm-modal-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
 .adm-modal-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 @media (max-width: 720px) { .adm-modal-grid { grid-template-columns: 1fr; } }
@@ -548,8 +551,9 @@ h1.adm-title-line, .adm-page-title.adm-title-line { display: flex; width: fit-co
 .adm-app .adm-rail-group { display: flex; flex-direction: column; gap: 2px; }
 .adm-app .adm-rail-parent {
   width: 100%; text-align: left; background: transparent; border: 0;
-  cursor: pointer; font: inherit; color: inherit;
+  cursor: pointer; font: inherit; color: var(--adm-rail-muted);
 }
+.adm-app .adm-rail-parent:hover { color: #e2e8f0; background: rgba(255, 255, 255, .07); }
 .adm-app .adm-rail-parent--active { color: #e2e8f0; background: rgba(255, 255, 255, .07); }
 .adm-app .adm-rail-parent--active:hover { background: rgba(255, 255, 255, .1); }
 .adm-app .adm-rail-caret { margin-left: auto; font-size: 12px; opacity: .7; }
