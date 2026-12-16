@@ -10,6 +10,7 @@ import {
 import { TOKEN_KEY } from './shell';
 import { createEditor } from './editor';
 import { Hint } from './hint';
+import { Modal } from './modal';
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -135,14 +136,6 @@ export function CreationWorkbench() {
       setMsg('所选风格已停用或删除，已回退站点默认风格');
     }
   }, [themeQuery.data, form.themeSlug]);
-
-  // 弹窗支持 Esc 关闭
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSettingsOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [settingsOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -275,23 +268,26 @@ export function CreationWorkbench() {
         </div>
         <input className="adm-edit-title" style={{ background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
           value={form.title} placeholder="输入文章标题" onChange={(e) => patch({ title: e.target.value })} />
-        <div ref={holder} />
-        {msg && <span className={msg.includes('失败') ? 'adm-error' : 'adm-hint'}>{msg}</span>}
+        <div className="adm-editor-holder" ref={holder} />
+        <div className="adm-editor-foot">
+          <span className={msg.includes('失败') ? 'adm-error' : 'adm-hint'}>{msg || '就绪'}</span>
+          <span className="adm-hint">{status ? `当前状态：${STATUS_LABEL[status]}` : '草稿未保存'}</span>
+        </div>
       </section>
 
       {settingsOpen && (
-        <div className="adm-modal-backdrop" onMouseDown={() => setSettingsOpen(false)}>
-          <div className="adm-modal" role="dialog" aria-modal="true" aria-label="发布设置"
-            onMouseDown={(e) => e.stopPropagation()}>
-            <div className="adm-modal-head">
-              <span className="adm-modal-title adm-title-line">
-                发布设置
-                <Hint text="在这里设置封面、摘要、分类、标签与文章风格并保存。发布前需要先上传封面，草稿可以先保存；已发布文章可撤回或回退草稿，停用中的风格会自动回到站点默认。" />
-              </span>
-              <button className="adm-modal-close" type="button" aria-label="关闭" onClick={() => setSettingsOpen(false)}>×</button>
-            </div>
-
-            <div className="adm-modal-body">
+        <Modal title="发布设置" size="wide" onClose={() => setSettingsOpen(false)}
+          hint="在这里设置封面、摘要、分类、标签与文章风格并保存。发布前需要先上传封面，草稿可以先保存；已发布文章可撤回或回退草稿，停用中的风格会自动回到站点默认。"
+          footer={<>
+            <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy} onClick={save}>保存内容</button>
+            {status && EVENTS[status].map((ev) => (
+              <button key={ev.event} className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => transition(ev)}>
+                {ev.label}
+              </button>
+            ))}
+          </>}>
+          <div className="adm-modal-grid">
+            <div className="adm-modal-col">
               <label className={`adm-cover-box${uploading ? ' adm-cover-box--busy' : ''}`}>
                 {form.coverKey
                   ? <img src={coverUrl(form.coverKey) ?? ''} alt="封面预览" />
@@ -313,10 +309,12 @@ export function CreationWorkbench() {
               <span className="adm-hint">
                 {form.coverKey ? '封面已上传，保存文章后生效' : uploading ? '' : '未上传封面无法发布，草稿可先保存'}
               </span>
-
               <label className="adm-field">摘要
                 <textarea className="adm-textarea" value={form.summary} onChange={(e) => patch({ summary: e.target.value })} />
               </label>
+            </div>
+
+            <div className="adm-modal-col">
               <label className="adm-field">分类
                 <select className="adm-select" value={form.categoryId} onChange={(e) => patch({ categoryId: e.target.value })}>
                   <option value="">选择分类</option>
@@ -348,17 +346,8 @@ export function CreationWorkbench() {
                 </select>
               </label>
             </div>
-
-            <div className="adm-modal-foot">
-              <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy} onClick={save}>保存内容</button>
-              {status && EVENTS[status].map((ev) => (
-                <button key={ev.event} className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => transition(ev)}>
-                  {ev.label}
-                </button>
-              ))}
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
