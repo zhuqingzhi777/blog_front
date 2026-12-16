@@ -5,8 +5,8 @@ export class ApiError extends Error {
   constructor(public code: number, message: string) { super(message); }
 }
 
-/** 与后端 UploadService.MAX 保持一致；nginx 侧再放宽一层，保证超限也返回统一 JSON */
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+/** 与后端 UploadService.MAX 保持一致；nginx / Spring 容器层再放宽一层，保证超限也返回统一 JSON */
+export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const formatBytes = (n: number): string =>
   n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(2)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
@@ -35,7 +35,7 @@ async function parseResult<T>(res: Response): Promise<T> {
   try { body = (await res.json()) as Result<T>; }
   catch { throw new ApiError(res.status, `HTTP ${res.status} 的响应不是合法 JSON`); }
   if (res.status === 401) { localStorage.removeItem('stacknote.token'); emitAuth(); }
-  // 透传后端 message（如「用户名或密码错误」「发布前必须上传封面图」「图片不得超过 5MB」）
+  // 透传后端 message（如「用户名或密码错误」「发布前必须上传封面图」「文件不得超过 100MB」）
   if (body.code !== 0) throw new ApiError(body.code, body.message);
   return body.data;
 }

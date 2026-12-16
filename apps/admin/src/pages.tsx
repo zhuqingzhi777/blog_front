@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,17 +16,6 @@ const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const STATUS_LABEL: Record<string, string> = {
   '': '全部', DRAFT: '草稿', PUBLISHED: '已发布', WITHDRAWN: '已撤回', DELETED: '已删除',
-};
-/** 前端复刻 ArticleStateMachine 的可用事件，仅用于按钮显隐，真正的校验在后端 */
-const EVENTS: Record<ArticleStatus, { event: string; label: string; path: string }[]> = {
-  DRAFT: [{ event: 'publish', label: '发布', path: '/publish' }, { event: 'deleteArticle', label: '删除', path: '' }],
-  PUBLISHED: [{ event: 'withdraw', label: '撤回', path: '/withdraw' }, { event: 'deleteArticle', label: '删除', path: '' }],
-  WITHDRAWN: [
-    { event: 'publish', label: '重新发布', path: '/publish' },
-    { event: 'revertDraft', label: '回退草稿', path: '/revert-draft' },
-    { event: 'deleteArticle', label: '删除', path: '' },
-  ],
-  DELETED: [],
 };
 
 export function Login() {
@@ -70,6 +59,13 @@ type Form = {
 };
 const EMPTY_FORM: Form = { title: '', summary: '', categoryId: '', tagIds: [], coverKey: '', themeSlug: '' };
 type Progress = { pct: number; loaded: number; total: number };
+const formOf = (d: ArticleDetailVO): Form => ({
+  title: d.title, summary: d.summary,
+  categoryId: String(d.category?.id ?? ''),
+  tagIds: (d.tags ?? []).map((t) => t.id), coverKey: d.coverKey ?? '',
+  themeSlug: d.themeSlug ?? '',
+});
+const sameForm = (a: Form | undefined, b: Form | undefined) => JSON.stringify(a) === JSON.stringify(b);
 
 /** 创作管理 · 新的创作 / 编辑文章：全宽正文编辑器，列表已抽离为文章台账 */
 export function CreationWorkbench() {
@@ -83,6 +79,11 @@ export function CreationWorkbench() {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<Progress>({ pct: 0, loaded: 0, total: 0 });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [mdDirty, setMdDirty] = useState(false);
+  /** 上次保存/载入的表单快照：用 state 保证首屏就能算出 dirty=false（保存按钮初始禁用） */
+  const [savedForm, setSavedForm] = useState<Form>(EMPTY_FORM);
+  const baselineMd = useRef('');
 
   const holder = useRef<HTMLDivElement>(null);
   const editorCol = useRef<HTMLElement | null>(null);
@@ -104,7 +105,7 @@ export function CreationWorkbench() {
     vd.current = createEditor(holder.current, (v) => {
       ready.current = true;
       if (pendingMd.current) v.setValue(pendingMd.current);
-    });
+    }, (md) => setMdDirty(md !== baselineMd.current));
     return () => { ready.current = false; vd.current = null; };
   }, []);
 
@@ -133,18 +134,18 @@ export function CreationWorkbench() {
     let cancelled = false;
     if (!id || id === 'new') {
       setDetail(null); setForm(EMPTY_FORM); setMsg('');
+      setSavedForm(EMPTY_FORM); baselineMd.current = '';
+      setMdDirty(false);
       return;
     }
     api.get<ArticleDetailVO>(`/admin/articles/${id}`)
       .then((d) => {
         if (cancelled) return;
+        const nextForm = formOf(d);
         setDetail(d);
-        setForm({
-          title: d.title, summary: d.summary,
-          categoryId: String(d.category?.id ?? ''),
-          tagIds: (d.tags ?? []).map((t) => t.id), coverKey: d.coverKey ?? '',
-          themeSlug: d.themeSlug ?? '',
-        });
+        setForm(nextForm);
+        setSavedForm(nextForm); baselineMd.current = d.contentMd;
+        setMdDirty(false);
         setMsg('');
       })
       .catch((e) => { if (!cancelled) setMsg(`载入失败：${msgOf(e)}`); });
@@ -154,6 +155,17 @@ export function CreationWorkbench() {
   const patch = (p: Partial<Form>) => setForm((s) => ({ ...s, ...p }));
   /** 保存 / 状态流转后让文章台账自动刷新（列表已不在本页） */
   const refreshLedger = () => qc.invalidateQueries({ queryKey: ['admin-ledger'] });
+
+  const dirty = mdDirty || !sameForm(form, savedForm);
+  const status = detail?.status as ArticleStatus | undefined;
+
+  /** 离开或关闭页面时兜底提醒，避免误丢未保存内容 */
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
 
   const buildReq = (): ArticleSaveReq | null => {
     if (!form.title.trim()) { setMsg('标题不能为空'); return null; }
@@ -169,31 +181,45 @@ export function CreationWorkbench() {
     };
   };
 
-  const save = async () => {
-    const req = buildReq(); if (!req) return;
+  /**
+   * 手动保存：只改内容，不改状态（后端 update 保持原 status）。
+   * 新建/草稿落到草稿，已发布文章保存后仍在已发布。
+   */
+  const save = async (redirectNew = true): Promise<ArticleDetailVO | null> => {
+    const req = buildReq(); if (!req) return null;
     setBusy(true);
     try {
       if (id === 'new' || !id) {
         const d = await api.post<ArticleDetailVO>('/admin/articles', req);
         refreshLedger();
-        nav(`/editor/${d.id}`);
-        setMsg('草稿已创建');
-      } else {
-        const d = await api.put<ArticleDetailVO>(`/admin/articles/${id}`, req);
-        setDetail(d); refreshLedger(); setMsg('已保存');
+        const saved = formOf(d);
+        setForm(saved); setSavedForm(saved); baselineMd.current = d.contentMd;
+        setMdDirty(false);
+        if (redirectNew) nav(`/editor/${d.id}`);
+        setMsg('草稿已保存');
+        return d;
       }
-    } catch (e) { setMsg(`保存失败：${msgOf(e)}`); }
+      const d = await api.put<ArticleDetailVO>(`/admin/articles/${id}`, req);
+      const nextForm = formOf(d);
+      setDetail(d); setForm(nextForm);
+      setSavedForm(nextForm); baselineMd.current = d.contentMd;
+      setMdDirty(false);
+      refreshLedger(); setMsg('已保存');
+      return d;
+    } catch (e) { setMsg(`保存失败：${msgOf(e)}`); return null; }
     finally { setBusy(false); }
   };
 
-  const transition = async (ev: { event: string; path: string }) => {
+  /** 发布设置内的「发布 / 撤回」：先落盘设置与正文，再做状态迁移 */
+  const publishOrWithdraw = async () => {
     if (!id || id === 'new') { setMsg('请先保存草稿'); return; }
+    if (!(await save())) return;
     setBusy(true);
     try {
-      const d = ev.event === 'deleteArticle'
-        ? await api.del<ArticleDetailVO>(`/admin/articles/${id}`)
-        : await api.post<ArticleDetailVO>(`/admin/articles/${id}${ev.path}`);
+      const path = status === 'PUBLISHED' ? '/withdraw' : '/publish';
+      const d = await api.post<ArticleDetailVO>(`/admin/articles/${id}${path}`);
       setDetail(d); refreshLedger(); setMsg('状态已更新');
+      setSettingsOpen(false);
     } catch (e) { setMsg(`操作失败：${msgOf(e)}`); }
     finally { setBusy(false); }
   };
@@ -226,18 +252,29 @@ export function CreationWorkbench() {
   const toggleTag = (tid: number) =>
     patch({ tagIds: form.tagIds.includes(tid) ? form.tagIds.filter((x) => x !== tid) : [...form.tagIds, tid] });
 
-  const status = detail?.status as ArticleStatus | undefined;
+  /** 返回台账：有未保存修改时先问「是否保存为草稿」 */
+  const goLedger = (e?: ReactMouseEvent) => {
+    if (dirty) { e?.preventDefault(); setLeaveOpen(true); return; }
+    nav('/articles/drafts');
+  };
+  const saveAndLeave = async () => {
+    const d = await save(false);
+    if (d) { setLeaveOpen(false); nav('/articles/drafts'); }
+  };
 
   return (
     <div className="adm-main adm-main--solo">
       <section className="adm-col adm-col--editor" ref={editorCol}>
         <div className="adm-editor-bar">
           <div className="adm-editor-bar-left">
-            <Link to="/articles/drafts" className="adm-hint adm-back-link">← 返回台账</Link>
+            <Link to="/articles/drafts" className="adm-hint adm-back-link" onClick={goLedger}>← 返回台账</Link>
             <span className="adm-label">正文</span>
           </div>
           <div className="adm-editor-bar-actions">
             {status && <span className="adm-status" data-tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</span>}
+            <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={!dirty || busy} onClick={() => save()}>
+              {busy ? '保存中…' : '保存'}
+            </button>
             <button className="sn-btn sn-btn-primary sn-btn-sm" onClick={() => setSettingsOpen(true)}>发布设置</button>
           </div>
         </div>
@@ -246,82 +283,96 @@ export function CreationWorkbench() {
         <div className="adm-editor-holder" ref={holder} />
         <div className="adm-editor-foot">
           <span className={msg.includes('失败') ? 'adm-error' : 'adm-hint'}>{msg || '就绪'}</span>
-          <span className="adm-hint">{status ? `当前状态：${STATUS_LABEL[status]}` : '草稿未保存'}</span>
+          <span className={dirty ? 'adm-error' : 'adm-hint'}>
+            {dirty ? '有未保存的修改' : status ? `当前状态：${STATUS_LABEL[status]}` : '草稿未保存'}
+          </span>
         </div>
       </section>
 
       {settingsOpen && (
-        <Modal title="发布设置" size="wide" onClose={() => setSettingsOpen(false)}
-          hint="在这里设置封面、摘要、分类、标签与文章风格并保存。发布前需要先上传封面，草稿可以先保存；已发布文章可撤回至草稿箱，停用中的风格会自动回到站点默认。"
+        <Modal title="发布设置" className="adm-modal--settings" onClose={() => setSettingsOpen(false)}
+          hint="设置封面、摘要、分类、标签与文章风格。发布前需要先上传封面；草稿可以先保存，停用中的风格会自动回到站点默认。"
           footer={<>
-            <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy} onClick={save}>保存内容</button>
-            {status && EVENTS[status].map((ev) => (
-              <button key={ev.event} className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => transition(ev)}>
-                {ev.label}
-              </button>
-            ))}
+            <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => setSettingsOpen(false)}>取消</button>
+            <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={publishOrWithdraw}>
+              {status === 'PUBLISHED' ? '撤回' : '发布'}
+            </button>
+            <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy} onClick={() => save()}>保存设置</button>
           </>}>
-          <div className="adm-modal-grid">
-            <div className="adm-modal-col">
-              <label className={`adm-cover-box${uploading ? ' adm-cover-box--busy' : ''}`}>
-                {form.coverKey
-                  ? <img src={coverUrl(form.coverKey) ?? ''} alt="封面预览" />
-                  : <>
-                      <span style={{ fontSize: 13, color: 'var(--color-fg)' }}>{uploading ? '正在上传…' : '上传封面图'}</span>
-                      <span className="adm-hint">必填 · 16:9 · JPG/PNG/WebP/GIF · ≤{formatBytes(MAX_UPLOAD_BYTES)}</span>
-                    </>}
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={uploading} onChange={onCover} />
-              </label>
-              {uploading && (
-                <div className="adm-upload">
-                  <div className="adm-upload-row">
-                    <span className="adm-hint">上传中 {progress.pct}%</span>
-                    <span className="adm-hint">{formatBytes(progress.loaded)} / {formatBytes(progress.total)}</span>
-                  </div>
-                  <div className="adm-progress"><div className="adm-progress-fill" style={{ width: `${progress.pct}%` }} /></div>
+          <div className="adm-modal-col">
+            <label className={`adm-cover-box${uploading ? ' adm-cover-box--busy' : ''}`}>
+              {form.coverKey
+                ? <img src={coverUrl(form.coverKey) ?? ''} alt="封面预览" />
+                : <>
+                    <span style={{ fontSize: 13, color: 'var(--color-fg)' }}>{uploading ? '正在上传…' : '上传封面图'}</span>
+                    <span className="adm-hint">必填 · 16:9 · JPG/PNG/WebP/GIF · ≤{formatBytes(MAX_UPLOAD_BYTES)}</span>
+                  </>}
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={uploading} onChange={onCover} />
+            </label>
+            {uploading && (
+              <div className="adm-upload">
+                <div className="adm-upload-row">
+                  <span className="adm-hint">上传中 {progress.pct}%</span>
+                  <span className="adm-hint">{formatBytes(progress.loaded)} / {formatBytes(progress.total)}</span>
                 </div>
-              )}
-              <span className="adm-hint">
-                {form.coverKey ? '封面已上传，保存文章后生效' : uploading ? '' : '未上传封面无法发布，草稿可先保存'}
-              </span>
-              <label className="adm-field">摘要
-                <textarea className="adm-textarea" value={form.summary} onChange={(e) => patch({ summary: e.target.value })} />
-              </label>
-            </div>
-
-            <div className="adm-modal-col">
-              <label className="adm-field">分类
-                <select className="adm-select" value={form.categoryId} onChange={(e) => patch({ categoryId: e.target.value })}>
-                  <option value="">选择分类</option>
-                  {(catQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </label>
-              {(catQuery.data ?? []).length === 0 && (
-                <span className="adm-hint">还没有分类，去 <Link to="/categories" className="adm-inline-link">分类管理</Link> 新增</span>
-              )}
-              <div className="adm-field">
-                <span>标签</span>
-                <div className="adm-chips">
-                  {(tagQuery.data ?? []).map((t) => (
-                    <button key={t.id} className="adm-chip" aria-pressed={form.tagIds.includes(t.id)} onClick={() => toggleTag(t.id)}>
-                      {t.name}
-                    </button>
-                  ))}
-                  {(tagQuery.data ?? []).length === 0 && <span className="adm-hint">暂无标签，去分类管理新增</span>}
-                </div>
+                <div className="adm-progress"><div className="adm-progress-fill" style={{ width: `${progress.pct}%` }} /></div>
               </div>
-              <label className="adm-field">
-                <span className="adm-field-label adm-title-line">
-                  预览风格
-                  <Hint text="可为这篇文章选择一套风格，选择后编辑器即时预览，保存后前台文章页同步生效。风格在「风格市场」中维护；风格停用或删除后，文章会自动回到站点默认风格。" />
-                </span>
-                <select className="adm-select" value={form.themeSlug} onChange={(e) => patch({ themeSlug: e.target.value })}>
-                  <option value="">站点默认</option>
-                  {(themeQuery.data ?? []).map((t) => <option key={t.id} value={t.slug}>{t.name}{t.builtin ? ' · 内置' : ''}</option>)}
-                </select>
-              </label>
+            )}
+            <span className="adm-hint">
+              {form.coverKey ? '封面已上传，保存文章后生效' : uploading ? '' : '未上传封面无法发布，草稿可先保存'}
+            </span>
+            <label className="adm-field">摘要
+              <textarea className="adm-textarea" value={form.summary} onChange={(e) => patch({ summary: e.target.value })} />
+            </label>
+            <label className="adm-field">分类
+              <select className="adm-select" value={form.categoryId} onChange={(e) => patch({ categoryId: e.target.value })}>
+                <option value="">选择分类</option>
+                {(catQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            {(catQuery.data ?? []).length === 0 && (
+              <span className="adm-hint">还没有分类，去 <Link to="/categories" className="adm-inline-link">分类管理</Link> 新增</span>
+            )}
+            <div className="adm-field">
+              <span>标签</span>
+              <div className="adm-chips">
+                {(tagQuery.data ?? []).map((t) => (
+                  <button key={t.id} className="adm-chip" aria-pressed={form.tagIds.includes(t.id)} onClick={() => toggleTag(t.id)}>
+                    {t.name}
+                  </button>
+                ))}
+                {(tagQuery.data ?? []).length === 0 && <span className="adm-hint">暂无标签，去分类管理新增</span>}
+              </div>
             </div>
+            <label className="adm-field">
+              <span className="adm-field-label adm-title-line">
+                预览风格
+                <Hint text="可为这篇文章选择一套风格，选择后编辑器即时预览，保存后前台文章页同步生效。风格在「风格市场」中维护；风格停用或删除后，文章会自动回到站点默认风格。" />
+              </span>
+              <select className="adm-select" value={form.themeSlug} onChange={(e) => patch({ themeSlug: e.target.value })}>
+                <option value="">站点默认</option>
+                {(themeQuery.data ?? []).map((t) => <option key={t.id} value={t.slug}>{t.name}{t.builtin ? ' · 内置' : ''}</option>)}
+              </select>
+            </label>
           </div>
+        </Modal>
+      )}
+
+      {leaveOpen && (
+        <Modal title="未保存的修改" onClose={() => setLeaveOpen(false)}
+          footer={<>
+            <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => setLeaveOpen(false)}>取消</button>
+            <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy}
+              onClick={() => { setLeaveOpen(false); nav('/articles/drafts'); }}>不保存</button>
+            <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy} onClick={saveAndLeave}>
+              {status === 'PUBLISHED' ? '保存并返回' : '保存为草稿'}
+            </button>
+          </>}>
+          <span className="adm-hint">
+            {status === 'PUBLISHED'
+              ? '有未保存的修改，是否保存后返回台账？'
+              : '有未保存的修改，是否保存为草稿？'}
+          </span>
         </Modal>
       )}
     </div>

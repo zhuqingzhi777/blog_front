@@ -333,6 +333,9 @@ h1.adm-title-line, .adm-page-title.adm-title-line { display: flex; width: fit-co
   overflow: hidden; animation: adm-modal-in .16s ease-out;
 }
 .adm-modal--wide { width: min(980px, 100%); }
+/* 发布设置：字段纵向依次排列，窗口最大不超过 80vh，超出由 body 内部滚动 */
+.adm-modal--settings { max-height: 80vh; }
+.adm-modal--settings .adm-cover-box { height: 120px; }
 .adm-modal-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
 .adm-modal-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 @media (max-width: 720px) { .adm-modal-grid { grid-template-columns: 1fr; } }
