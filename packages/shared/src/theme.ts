@@ -8,6 +8,7 @@ import { SITE } from './config';
 const STYLE_ID = 'sn-theme-style';
 const cssCache = new Map<string, string>();
 let styleEl: HTMLStyleElement | null = null;
+let seq = 0;
 
 /** 与后端 ThemeCssProcessor.scopeClass 保持一致 */
 export const themeClass = (slug: string): string =>
@@ -20,20 +21,31 @@ export function clearTheme(container: HTMLElement | null): void {
   });
 }
 
-export async function setTheme(container: HTMLElement | null, slug?: string | null): Promise<void> {
+/** 彻底回到站点默认：去掉作用域类，并清空已注入的主题 CSS */
+export function resetTheme(container: HTMLElement | null = null): void {
   clearTheme(container);
-  if (!slug) {
-    if (styleEl) styleEl.textContent = '';
-    return;
-  }
-  if (container) container.classList.add(themeClass(slug));
+  if (styleEl) styleEl.textContent = '';
+}
+
+export async function setTheme(container: HTMLElement | null, slug?: string | null): Promise<void> {
+  const ticket = ++seq;
+  clearTheme(container);
+  if (!slug) { resetTheme(); return; }
   let css = cssCache.get(slug);
-  if (css === undefined) {
-    const res = await fetch(`${SITE.apiBase}/themes/${encodeURIComponent(slug)}/css`);
-    if (!res.ok) throw new Error(`风格 ${slug} 加载失败（HTTP ${res.status}）`);
-    css = await res.text();
-    cssCache.set(slug, css);
+  try {
+    if (css === undefined) {
+      const res = await fetch(`${SITE.apiBase}/themes/${encodeURIComponent(slug)}/css`);
+      if (!res.ok) throw new Error(`风格 ${slug} 加载失败（HTTP ${res.status}）`);
+      css = await res.text();
+      cssCache.set(slug, css);
+    }
+  } catch (e) {
+    // 风格被停用/删除或网络异常：不保留作用域类、也不保留上一次注入的 CSS，回退站点默认
+    if (ticket === seq) resetTheme(container);
+    throw e;
   }
+  if (ticket !== seq) return;   // 已被后续选择取代
+  if (container) container.classList.add(themeClass(slug));
   if (!styleEl) {
     styleEl = document.createElement('style');
     styleEl.id = STYLE_ID;

@@ -122,8 +122,18 @@ export function CreationWorkbench() {
 
   // 主题 CSS 由后端作用域化后注入 <style>，容器挂 sn-theme-<slug> 类
   useEffect(() => {
-    setTheme(editorCol.current, form.themeSlug || null).catch((e) => setMsg(`风格加载失败：${msgOf(e)}`));
+    setTheme(editorCol.current, form.themeSlug || null)
+      .catch((e) => setMsg(`风格加载失败，已回退站点默认：${msgOf(e)}`));
   }, [form.themeSlug]);
+
+  // 风格市场停用/删除主题后，写作台已选风格自动回退默认，避免保存时被后端 40001 拒绝
+  useEffect(() => {
+    if (!themeQuery.data || !form.themeSlug) return;
+    if (!themeQuery.data.some((t) => t.slug === form.themeSlug)) {
+      patch({ themeSlug: '' });
+      setMsg('所选风格已停用或删除，已回退站点默认风格');
+    }
+  }, [themeQuery.data, form.themeSlug]);
 
   useEffect(() => {
     let cancelled = false;

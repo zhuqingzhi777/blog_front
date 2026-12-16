@@ -47,7 +47,7 @@ export function Home() {
   return (
     <>
       <SiteHeader active="home" />
-      <main>
+      <main className="sn-main">
         <section className="sn-hero">
           <div className="sn-hero-copy">
             <span className="sn-eyebrow">Frontend / Writing / Systems</span>
@@ -134,7 +134,7 @@ export function AllArticles() {
   return (
     <>
       <SiteHeader active="articles" />
-      <main>
+      <main className="sn-main">
         <div className="sn-archive-head">
           <span className="sn-eyebrow">All Articles</span>
           <h1 className="sn-archive-title">{tag ? `标签：${tag}` : category ? `专栏：${category}` : '全部文章'}</h1>
@@ -196,7 +196,7 @@ export function Article() {
   return (
     <>
       <SiteHeader active="articles" />
-      <main>
+      <main className="sn-main">
         {isLoading ? <Loading /> : isError || !data ? (
           <div className="sn-archive-head"><h1 className="sn-archive-title">文章不存在</h1>
             <Link to={SITE.articlesBase} className="sn-text-link" style={{ alignSelf: 'flex-start' }}>返回全部文章</Link></div>
@@ -211,7 +211,7 @@ export function Article() {
               <Cover url={coverUrl(data.coverKey)} className="sn-article-cover" label="封面图 16:9 · 必填" />
             </div>
             <div className="sn-article-layout">
-              <div ref={themeWrap}>
+              <div className="sn-article-body" ref={themeWrap}>
                 <article className="sn-prose" dangerouslySetInnerHTML={{ __html: html }} />
               </div>
               <aside className="sn-toc">
@@ -234,10 +234,12 @@ export function NotFound() {
   return (
     <>
       <SiteHeader />
-      <main className="sn-archive-head">
-        <span className="sn-eyebrow">404</span>
-        <h1 className="sn-archive-title">这里什么都没有</h1>
-        <Link to="/" className="sn-text-link" style={{ alignSelf: 'flex-start' }}>回到首页</Link>
+      <main className="sn-main">
+        <div className="sn-archive-head">
+          <span className="sn-eyebrow">404</span>
+          <h1 className="sn-archive-title">这里什么都没有</h1>
+          <Link to="/" className="sn-text-link" style={{ alignSelf: 'flex-start' }}>回到首页</Link>
+        </div>
       </main>
       <SiteFooter />
     </>

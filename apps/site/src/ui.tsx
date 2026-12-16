@@ -46,20 +46,63 @@ function useLoggedIn() {
 
 export function SiteHeader({ active }: { active?: 'home' | 'articles' }) {
   const logged = useLoggedIn();
+  const [open, setOpen] = useState(false);
+  const [floated, setFloated] = useState(false);
+
+  // 滚动后顶栏浮在视口顶部：sticky 常驻，滚动超过阈值再加投影与实底
+  useEffect(() => {
+    const onScroll = () => setFloated(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const close = () => setOpen(false);
   return (
-    <header className="sn-header">
-      <Link to="/" className="sn-brand">{SITE.name} {SITE.nameEn}</Link>
-      <nav className="sn-nav">
-        <Link to="/" aria-current={active === 'home' ? 'page' : undefined}>首页</Link>
-        <Link to={SITE.articlesBase} aria-current={active === 'articles' ? 'page' : undefined}>文章</Link>
-      </nav>
-      {/* 后台是独立 HTML 应用，必须用原生 a 整页导航，不能用 React Router 的 Link */}
-      <div className="sn-account">
-        <a href={logged ? `${SITE.adminBase}/articles` : `${SITE.adminBase}/login`} className="sn-account-link">
-          {logged ? '进入写作台' : '登录'}
-        </a>
-        <span className={`sn-avatar${logged ? ' sn-avatar--on' : ''}`} aria-hidden="true" />
+    <header className={`sn-header${floated ? ' sn-header--floated' : ''}`}>
+      <div className="sn-header-inner">
+        {/* 顶部 首页/文章 导航折叠进左侧「栈记」品牌，点击展开；页脚保留常驻导航 */}
+        <div className="sn-brand-group">
+          <button className="sn-menu-toggle" type="button" aria-expanded={open} aria-controls="sn-nav-panel"
+            aria-label={open ? '收起导航' : '展开导航'} onClick={() => setOpen((v) => !v)}>
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none"
+              stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <path d="M3 5.5h14M3 10h14M3 14.5h14" />
+            </svg>
+            <span className="sn-menu-caret" aria-hidden="true">⌄</span>
+          </button>
+          <Link to="/" className="sn-brand" onClick={close}>{SITE.name} {SITE.nameEn}</Link>
+        </div>
+        {/* 后台是独立 HTML 应用，必须用原生 a 整页导航，不能用 React Router 的 Link */}
+        <div className="sn-account">
+          <a href={logged ? `${SITE.adminBase}/articles` : `${SITE.adminBase}/login`} className="sn-account-link">
+            {logged ? '进入写作台' : '登录'}
+          </a>
+          <span className={`sn-avatar${logged ? ' sn-avatar--on' : ''}`} aria-hidden="true" />
+        </div>
       </div>
+
+      {open && (
+        <>
+          <button className="sn-nav-backdrop" type="button" aria-label="关闭导航" onClick={close} />
+          <nav id="sn-nav-panel" className="sn-nav-panel" aria-label="站点导航">
+            <span className="sn-eyebrow">Navigate</span>
+            <Link to="/" aria-current={active === 'home' ? 'page' : undefined} onClick={close}>
+              <span>首页</span><span className="sn-nav-panel-hint">Home</span>
+            </Link>
+            <Link to={SITE.articlesBase} aria-current={active === 'articles' ? 'page' : undefined} onClick={close}>
+              <span>文章</span><span className="sn-nav-panel-hint">All articles</span>
+            </Link>
+            <span className="sn-nav-panel-foot">更多导航见页面底部</span>
+          </nav>
+        </>
+      )}
     </header>
   );
 }

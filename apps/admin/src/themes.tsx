@@ -38,8 +38,6 @@ export function ThemeMarket() {
   const [progress, setProgress] = useState(0);
   const [msg, setMsg] = useState('');
   const [preview, setPreview] = useState<string | null>(null);
-  const [editId, setEditId] = useState<number | null>(null);
-  const [edit, setEdit] = useState({ name: '', description: '' });
   const [busy, setBusy] = useState(false);
   const previewRef = useRef<HTMLDivElement | null>(null);
 
@@ -91,17 +89,10 @@ export function ThemeMarket() {
     try {
       await api.put(`/admin/themes/${t.id}`, { enabled: !t.enabled });
       invalidateTheme(t.slug); refresh();
-      setMsg(`「${t.name}」已${t.enabled ? '停用' : '启用'}`);
+      // 停用当前预览/已启用的风格后，预览与注入的 CSS 一并回到站点默认
+      if (t.enabled && preview === t.slug) setPreview(null);
+      setMsg(`「${t.name}」已${t.enabled ? '停用' : '启用'}${t.enabled ? '，引用它的文章已回退站点默认风格' : ''}`);
     } catch (err) { setMsg(`操作失败：${msgOf(err)}`); }
-    finally { setBusy(false); }
-  };
-
-  const saveEdit = async (t: ThemeVO) => {
-    setBusy(true);
-    try {
-      await api.put(`/admin/themes/${t.id}`, { name: edit.name, description: edit.description });
-      setEditId(null); refresh(); setMsg('风格信息已更新');
-    } catch (err) { setMsg(`修改失败：${msgOf(err)}`); }
     finally { setBusy(false); }
   };
 
@@ -125,7 +116,7 @@ export function ThemeMarket() {
           <h1 className="adm-page-title">风格市场</h1>
           <p className="adm-page-desc">
             上传 Typora 风格压缩包（含 .css 与字体/图片资源），上传即上架，暂不设发布审核。
-            创作管理中可为文章选择并即时预览，前台文章页同步生效。
+            创作管理中可为文章选择并即时预览，前台文章页同步生效；风格仅支持启停与删除，停用后引用它的文章自动回退站点默认风格。
           </p>
         </div>
       </div>
@@ -186,33 +177,18 @@ export function ThemeMarket() {
                     {t.builtin && <span className="adm-tag">内置</span>}
                     {!t.enabled && <span className="adm-tag adm-tag--off">已停用</span>}
                   </div>
-                  {editId === t.id ? (
-                    <div className="adm-theme-edit">
-                      <input className="adm-input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-                      <input className="adm-input" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
-                      <div className="adm-row-actions">
-                        <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy} onClick={() => saveEdit(t)}>保存</button>
-                        <button className="sn-btn sn-btn-ghost sn-btn-sm" onClick={() => setEditId(null)}>取消</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <span className="adm-hint">/{t.slug}</span>
-                      <p className="adm-theme-desc">{t.description || '（暂无简介）'}</p>
-                      <span className="adm-hint">
-                        {t.assetCount} 个资源 · CSS {formatBytes(t.cssBytes)} · {t.usedByArticles} 篇文章使用
-                      </span>
-                      <div className="adm-row-actions">
-                        <button className="sn-btn sn-btn-ghost sn-btn-sm" onClick={() => setPreview(t.slug)}>预览</button>
-                        <button className="sn-btn sn-btn-ghost sn-btn-sm"
-                          onClick={() => { setEditId(t.id); setEdit({ name: t.name, description: t.description }); }}>编辑</button>
-                        <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => toggle(t)}>
-                          {t.enabled ? '停用' : '启用'}
-                        </button>
-                        {!t.builtin && <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => remove(t)}>删除</button>}
-                      </div>
-                    </>
-                  )}
+                  <span className="adm-hint">/{t.slug}</span>
+                  <p className="adm-theme-desc">{t.description || '（暂无简介）'}</p>
+                  <span className="adm-hint">
+                    {t.assetCount} 个资源 · CSS {formatBytes(t.cssBytes)} · {t.usedByArticles} 篇文章使用
+                  </span>
+                  <div className="adm-row-actions">
+                    <button className="sn-btn sn-btn-ghost sn-btn-sm" onClick={() => setPreview(t.enabled ? t.slug : null)}>预览</button>
+                    <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => toggle(t)}>
+                      {t.enabled ? '停用' : '启用'}
+                    </button>
+                    {!t.builtin && <button className="sn-btn sn-btn-ghost sn-btn-sm" disabled={busy} onClick={() => remove(t)}>删除</button>}
+                  </div>
                 </article>
               ))}
             </div>}
