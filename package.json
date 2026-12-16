@@ -1,0 +1,14 @@
+{
+  "name": "@stacknote/monorepo",
+  "private": true,
+  "packageManager": "pnpm@11.1.1",
+  "scripts": {
+    "dev:site": "pnpm --filter @stacknote/site dev",
+    "dev:admin": "pnpm --filter @stacknote/admin dev",
+    "build:site": "pnpm --filter @stacknote/site build",
+    "build:admin": "pnpm --filter @stacknote/admin build",
+    "build": "pnpm build:site && pnpm build:admin",
+    "typecheck": "pnpm -r exec tsc --noEmit"
+  },
+  "engines": { "node": ">=22" }
+}
