@@ -15,16 +15,14 @@ export function createEditor(element: HTMLElement): Vditor {
     upload: {
       accept: 'image/jpeg,image/png,image/webp,image/gif',
       max: 5 * 1024 * 1024,
-      async handler(files: File[]) {
+      // Vditor 的 handler 类型不接受 Promise<string | null> 联合，显式收窄为两个 Promise 分支
+      handler(files: File[]): string | null | Promise<string> | Promise<null> {
         const fd = new FormData();
         files.forEach((f) => fd.append('file', f));
-        try {
-          const { url } = await api.post<UploadVO>('/admin/uploads/image', fd);
-          return url;
-        } catch (e) {
-          console.error('[stacknote] 图片上传失败', e);
-          return null;
-        }
+        return api.post<UploadVO>('/admin/uploads/image', fd)
+          .then((r) => r.url)
+          .catch((e) => { console.error('[stacknote] 图片上传失败', e); return null; })
+          as Promise<string> | Promise<null>;
       },
       linkToImgUrl: `${SITE.apiBase}/admin/uploads/image`,
     },
