@@ -7,11 +7,11 @@ export interface ArticleListItemVO {
   publishedAt: string; updatedAt: string;
 }
 export interface ArticleDetailVO extends ArticleListItemVO {
-  contentMd: string; status: ArticleStatus; version: number;
+  contentMd: string; status: ArticleStatus; version: number; themeSlug?: string | null;
 }
 export interface ArticleSaveReq {
   title: string; slug?: string; summary: string; contentMd: string;
-  coverKey?: string; categoryId: number; tagIds: number[]; version?: number;
+  coverKey?: string; themeSlug?: string; categoryId: number; tagIds: number[]; version?: number;
 }
 export interface ArticleAdminVO {
   id: number; title: string; slug: string; status: ArticleStatus;
@@ -21,3 +21,13 @@ export interface PageVO<T> { list: T[]; total: number; page: number; size: numbe
 export interface UploadVO { url: string; objectKey: string }
 export interface LoginVO { token: string; expiresIn: number; nickname: string }
 export interface Result<T> { code: number; message: string; data: T; traceId?: string }
+
+/** 风格市场（Typora 主题压缩包上传，上传即上架，暂无发布审核） */
+export interface ThemeVO {
+  id: number; slug: string; name: string; description: string;
+  builtin: boolean; enabled: boolean; assetCount: number;
+  cssBytes: number; usedByArticles: number; createdAt: string;
+}
+export interface ThemeUpdateReq { name?: string; description?: string; enabled?: boolean }
+export interface TagAdminVO { id: number; name: string; slug: string; articleCount: number }
+export interface TaxonomySaveReq { name: string; slug: string; sort?: number }

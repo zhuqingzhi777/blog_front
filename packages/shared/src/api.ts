@@ -57,6 +57,7 @@ export function uploadWithProgress<T>(
   path: string,
   file: File,
   onProgress?: (pct: number, loaded: number, total: number) => void,
+  fields?: Record<string, string>,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -76,6 +77,7 @@ export function uploadWithProgress<T>(
     xhr.onabort = () => reject(new ApiError(0, '上传已取消'));
     const fd = new FormData();
     fd.append('file', file);
+    Object.entries(fields ?? {}).forEach(([k, v]) => fd.append(k, v));
     xhr.send(fd);
   });
 }

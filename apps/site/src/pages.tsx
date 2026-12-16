@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  SITE, api, coverUrl, renderMarkdown,
+  SITE, api, coverUrl, renderMarkdown, setTheme,
   type ArticleDetailVO, type ArticleListItemVO, type CategoryVO,
   type PageVO, type TagVO,
 } from '@stacknote/shared';
@@ -179,6 +179,12 @@ export function Article() {
     retry: false,
   });
 
+  const themeWrap = useRef<HTMLDivElement | null>(null);
+  // 文章绑定的风格市场主题：与写作台共用后端作用域化后的同一份 CSS
+  useEffect(() => {
+    setTheme(themeWrap.current, data?.themeSlug ?? null).catch(() => { /* 风格失效时退化为站点默认 */ });
+  }, [data?.themeSlug]);
+
   const html = useMemo(() => (data ? renderMarkdown(data.contentMd ?? '') : ''), [data]);
   const toc = useMemo(() => {
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -205,7 +211,9 @@ export function Article() {
               <Cover url={coverUrl(data.coverKey)} className="sn-article-cover" label="封面图 16:9 · 必填" />
             </div>
             <div className="sn-article-layout">
-              <article className="sn-prose" dangerouslySetInnerHTML={{ __html: html }} />
+              <div ref={themeWrap}>
+                <article className="sn-prose" dangerouslySetInnerHTML={{ __html: html }} />
+              </div>
               <aside className="sn-toc">
                 <span className="sn-eyebrow">On this page</span>
                 {toc.length === 0

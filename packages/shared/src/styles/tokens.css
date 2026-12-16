@@ -227,6 +227,63 @@ img { display: block; max-width: 100%; }
 .adm-progress { height: 4px; border-radius: 2px; background: var(--color-border); overflow: hidden; }
 .adm-progress-fill { height: 100%; background: var(--color-fg); transition: width .15s linear; }
 
+/* ---------------- 后台外壳与模块导航 ---------------- */
+.adm-shell { display: flex; flex-direction: column; min-height: 100vh; }
+.adm-top-brand { display: flex; align-items: center; gap: 12px; }
+.adm-rail-divider { color: var(--color-border-strong); font-size: 14px; }
+.adm-top-module { font-size: 13px; color: var(--color-muted); }
+.adm-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); flex: 1; min-height: 0; }
+.adm-rail { background: var(--color-bg-subtle); border-right: 1px solid var(--color-border); padding: 24px 16px; display: flex; flex-direction: column; gap: 6px; }
+.adm-rail-link { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: var(--radius); font-size: 13px; color: var(--color-muted); transition: background .15s, color .15s; }
+.adm-rail-link:hover { color: var(--color-fg); background: var(--color-bg); }
+.adm-rail-link--on { background: var(--color-fg); color: var(--color-bg); }
+.adm-rail-link--on:hover { background: var(--color-fg); color: var(--color-bg); }
+.adm-rail-hint { font-size: 11px; opacity: .72; }
+.adm-rail-foot { margin-top: auto; font-size: 11px; color: var(--color-faint); padding: 12px; }
+.adm-content { min-width: 0; }
+.adm-main { grid-template-columns: 240px minmax(0, 1fr) 280px; }
+.adm-settings-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.adm-inline-link { color: var(--color-fg); border-bottom: 1px solid var(--color-border-strong); }
+
+/* ---------------- 管理页通用：卡片 / 表格 / 提示 ---------------- */
+.adm-page { padding: 40px var(--space-4) 64px; display: flex; flex-direction: column; gap: var(--space-3); max-width: 1100px; }
+.adm-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.adm-page-title { font: 600 34px/1.3 var(--font-serif); color: var(--color-fg); margin-top: 8px; }
+.adm-page-desc { font-size: 13px; color: var(--color-muted); line-height: 1.8; margin-top: 8px; max-width: 680px; }
+.adm-tabs { display: flex; gap: 8px; }
+.adm-tab { padding: 8px 18px; border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: transparent; font-size: 13px; cursor: pointer; color: var(--color-muted); }
+.adm-tab[aria-pressed="true"] { background: var(--color-fg); border-color: var(--color-fg); color: var(--color-bg); }
+.adm-card { border: 1px solid var(--color-border); background: var(--color-surface); border-radius: var(--radius); padding: var(--space-3); display: flex; flex-direction: column; gap: 14px; }
+.adm-create-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.adm-create-row--grow { flex: 1; }
+.adm-create-row .adm-input { flex: 1; min-width: 140px; }
+.adm-input--sm { max-width: 96px; flex: none !important; }
+.adm-table-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--color-border); }
+.adm-table-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--color-border); flex-wrap: wrap; }
+.adm-table-row:last-child { border-bottom: none; }
+.adm-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 140px; }
+.adm-row-name { font-size: 14px; color: var(--color-fg); font-weight: 600; }
+.adm-row-extra { flex: 1; }
+.adm-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm-empty { padding: 32px 0; text-align: center; color: var(--color-faint); font-size: 13px; }
+.adm-toast { position: fixed; right: 24px; bottom: 24px; z-index: 20; max-width: 420px; padding: 12px 18px; border-radius: var(--radius); background: var(--color-fg); color: var(--color-bg); font-size: 13px; }
+.adm-toast--err { background: var(--tone-danger); color: #fff; }
+
+/* ---------------- 风格市场 ---------------- */
+.adm-theme-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-3); align-items: start; }
+.adm-zip { border: 1px dashed var(--color-border-strong); border-radius: var(--radius); background: var(--color-bg-subtle); padding: 18px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; cursor: pointer; }
+.adm-zip-title { font-size: 13px; color: var(--color-fg); }
+.adm-preview-card { min-height: 360px; }
+.adm-preview { border: 1px solid var(--color-border); border-radius: var(--radius); padding: 20px; background: var(--color-bg); flex: 1; max-height: 460px; overflow: auto; }
+.adm-theme-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-2); padding-top: var(--space-2); }
+.adm-theme-card { border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-2); display: flex; flex-direction: column; gap: 8px; background: var(--color-bg); }
+.adm-theme-card--on { border-color: var(--color-fg); }
+.adm-theme-card-head { display: flex; align-items: center; gap: 8px; }
+.adm-tag { padding: 2px 8px; border-radius: var(--radius); background: var(--tone-success-bg); color: var(--tone-success); font-size: 11px; }
+.adm-tag--off { background: var(--tone-muted-bg); color: var(--tone-muted); }
+.adm-theme-desc { font-size: 13px; line-height: 1.7; color: var(--color-muted); }
+.adm-theme-edit { display: flex; flex-direction: column; gap: 8px; }
+
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 1100px) {
   :root { --pad: 32px; }
@@ -248,5 +305,10 @@ img { display: block; max-width: 100%; }
   .sn-toc { position: static; }
   .adm-main { grid-template-columns: 1fr; }
   .adm-col--editor { min-height: 60vh; }
+  .adm-body { grid-template-columns: 1fr; }
+  .adm-rail { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--color-border); padding: 12px 16px; }
+  .adm-rail-hint, .adm-rail-foot { display: none; }
+  .adm-theme-grid { grid-template-columns: 1fr; }
+  .adm-page { padding: 24px var(--space-2) 48px; }
   .sn-footer-top { flex-direction: column; }
 }
