@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   MAX_UPLOAD_BYTES, SITE, STATUS_TONE, api, coverUrl, emitAuth, formatBytes, setTheme,
   uploadWithProgress,
-  type ArticleAdminVO, type ArticleDetailVO, type ArticleSaveReq, type ArticleStatus,
-  type CategoryVO, type LoginVO, type PageVO, type TagAdminVO, type ThemeVO, type UploadVO,
+  type ArticleDetailVO, type ArticleSaveReq, type ArticleStatus,
+  type CategoryVO, type LoginVO, type TagAdminVO, type ThemeVO, type UploadVO,
 } from '@stacknote/shared';
 import { TOKEN_KEY } from './shell';
 import { createEditor } from './editor';
@@ -17,12 +17,10 @@ const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const STATUS_LABEL: Record<string, string> = {
   '': '全部', DRAFT: '草稿', PUBLISHED: '已发布', WITHDRAWN: '已撤回', DELETED: '已删除',
 };
-const FILTERS = ['', 'DRAFT', 'PUBLISHED', 'WITHDRAWN', 'DELETED'];
-
 /** 前端复刻 ArticleStateMachine 的可用事件，仅用于按钮显隐，真正的校验在后端 */
 const EVENTS: Record<ArticleStatus, { event: string; label: string; path: string }[]> = {
-  DRAFT: [{ event: 'publish', label: '发布文章', path: '/publish' }, { event: 'deleteArticle', label: '删除', path: '' }],
-  PUBLISHED: [{ event: 'withdraw', label: '撤回', path: '/withdraw' }, { event: 'revertDraft', label: '回退草稿', path: '/revert-draft' }],
+  DRAFT: [{ event: 'publish', label: '发布', path: '/publish' }, { event: 'deleteArticle', label: '删除', path: '' }],
+  PUBLISHED: [{ event: 'withdraw', label: '撤回', path: '/withdraw' }, { event: 'deleteArticle', label: '删除', path: '' }],
   WITHDRAWN: [
     { event: 'publish', label: '重新发布', path: '/publish' },
     { event: 'revertDraft', label: '回退草稿', path: '/revert-draft' },
@@ -45,7 +43,7 @@ export function Login() {
       const r = await api.post<LoginVO>('/admin/login', { username, password });
       localStorage.setItem(TOKEN_KEY, r.token);
       emitAuth();
-      nav('/articles', { replace: true });
+      nav('/articles/drafts', { replace: true });
     } catch (e) { setErr(msgOf(e)); }
     finally { setBusy(false); }
   };
@@ -73,12 +71,11 @@ type Form = {
 const EMPTY_FORM: Form = { title: '', summary: '', categoryId: '', tagIds: [], coverKey: '', themeSlug: '' };
 type Progress = { pct: number; loaded: number; total: number };
 
-/** 创作管理模块：文章列表 + 正文编辑器，发布设置收进按钮弹窗 */
+/** 创作管理 · 新的创作 / 编辑文章：全宽正文编辑器，列表已抽离为文章台账 */
 export function CreationWorkbench() {
   const { id } = useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const [filter, setFilter] = useState('');
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [detail, setDetail] = useState<ArticleDetailVO | null>(null);
   const [msg, setMsg] = useState('');
@@ -93,11 +90,6 @@ export function CreationWorkbench() {
   const ready = useRef(false);
   const pendingMd = useRef('');
 
-  const listQuery = useQuery({
-    queryKey: ['admin-articles', filter],
-    queryFn: () => api.get<PageVO<ArticleAdminVO>>(
-      `/admin/articles?page=1&size=50${filter ? `&status=${filter}` : ''}`),
-  });
   const catQuery = useQuery({
     queryKey: ['admin-categories'],
     queryFn: () => api.get<CategoryVO[]>('/admin/categories'),
@@ -160,7 +152,8 @@ export function CreationWorkbench() {
   }, [id]);
 
   const patch = (p: Partial<Form>) => setForm((s) => ({ ...s, ...p }));
-  const refreshList = () => qc.invalidateQueries({ queryKey: ['admin-articles', filter] });
+  /** 保存 / 状态流转后让文章台账自动刷新（列表已不在本页） */
+  const refreshLedger = () => qc.invalidateQueries({ queryKey: ['admin-ledger'] });
 
   const buildReq = (): ArticleSaveReq | null => {
     if (!form.title.trim()) { setMsg('标题不能为空'); return null; }
@@ -182,12 +175,12 @@ export function CreationWorkbench() {
     try {
       if (id === 'new' || !id) {
         const d = await api.post<ArticleDetailVO>('/admin/articles', req);
-        refreshList();
+        refreshLedger();
         nav(`/editor/${d.id}`);
         setMsg('草稿已创建');
       } else {
         const d = await api.put<ArticleDetailVO>(`/admin/articles/${id}`, req);
-        setDetail(d); refreshList(); setMsg('已保存');
+        setDetail(d); refreshLedger(); setMsg('已保存');
       }
     } catch (e) { setMsg(`保存失败：${msgOf(e)}`); }
     finally { setBusy(false); }
@@ -200,7 +193,7 @@ export function CreationWorkbench() {
       const d = ev.event === 'deleteArticle'
         ? await api.del<ArticleDetailVO>(`/admin/articles/${id}`)
         : await api.post<ArticleDetailVO>(`/admin/articles/${id}${ev.path}`);
-      setDetail(d); refreshList(); setMsg('状态已更新');
+      setDetail(d); refreshLedger(); setMsg('状态已更新');
     } catch (e) { setMsg(`操作失败：${msgOf(e)}`); }
     finally { setBusy(false); }
   };
@@ -236,31 +229,13 @@ export function CreationWorkbench() {
   const status = detail?.status as ArticleStatus | undefined;
 
   return (
-    <div className="adm-main">
-      <aside className="adm-col">
-        <span className="adm-label">文章 / 状态筛选</span>
-        <div className="adm-chips">
-          {FILTERS.map((s) => (
-            <button key={s || 'all'} className="adm-chip" aria-pressed={filter === s} onClick={() => setFilter(s)}>
-              {STATUS_LABEL[s]}
-            </button>
-          ))}
-        </div>
-        <button className="sn-btn sn-btn-primary sn-btn-sm" onClick={() => nav('/editor/new')}>＋ 新建文章</button>
-        {listQuery.isLoading ? <span className="adm-hint">载入中…</span> :
-          (listQuery.data?.list ?? []).map((a) => (
-            <button key={a.id} className="adm-item" aria-current={id === String(a.id)}
-              onClick={() => nav(`/editor/${a.id}`)}>
-              {a.title}
-              <span className="adm-hint" style={{ display: 'block' }}>{STATUS_LABEL[a.status]}</span>
-            </button>
-          ))}
-        {listQuery.isError && <span className="adm-error">列表载入失败（登录可能已失效）</span>}
-      </aside>
-
+    <div className="adm-main adm-main--solo">
       <section className="adm-col adm-col--editor" ref={editorCol}>
         <div className="adm-editor-bar">
-          <span className="adm-label">正文</span>
+          <div className="adm-editor-bar-left">
+            <Link to="/articles/drafts" className="adm-hint adm-back-link">← 返回台账</Link>
+            <span className="adm-label">正文</span>
+          </div>
           <div className="adm-editor-bar-actions">
             {status && <span className="adm-status" data-tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</span>}
             <button className="sn-btn sn-btn-primary sn-btn-sm" onClick={() => setSettingsOpen(true)}>发布设置</button>
@@ -277,7 +252,7 @@ export function CreationWorkbench() {
 
       {settingsOpen && (
         <Modal title="发布设置" size="wide" onClose={() => setSettingsOpen(false)}
-          hint="在这里设置封面、摘要、分类、标签与文章风格并保存。发布前需要先上传封面，草稿可以先保存；已发布文章可撤回或回退草稿，停用中的风格会自动回到站点默认。"
+          hint="在这里设置封面、摘要、分类、标签与文章风格并保存。发布前需要先上传封面，草稿可以先保存；已发布文章可撤回至草稿箱，停用中的风格会自动回到站点默认。"
           footer={<>
             <button className="sn-btn sn-btn-primary sn-btn-sm" disabled={busy} onClick={save}>保存内容</button>
             {status && EVENTS[status].map((ev) => (

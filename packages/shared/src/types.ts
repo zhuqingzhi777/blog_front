@@ -17,6 +17,12 @@ export interface ArticleAdminVO {
   id: number; title: string; slug: string; status: ArticleStatus;
   version: number; categoryId: number; publishedAt: string; updatedAt: string;
 }
+/** 文章台账行：给后台列表展示标题、分类、标签与操作栏 */
+export interface ArticleLedgerVO {
+  id: number; title: string; slug: string; status: ArticleStatus; version: number;
+  category: CategoryVO | null; tags: TagVO[];
+  publishedAt: string; createdAt: string; updatedAt: string;
+}
 export interface PageVO<T> { list: T[]; total: number; page: number; size: number }
 export interface UploadVO { url: string; objectKey: string }
 export interface LoginVO { token: string; expiresIn: number; nickname: string }
