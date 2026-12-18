@@ -52,10 +52,27 @@ function rehypeVideo() {
   };
 }
 
+/**
+ * 正文图片默认懒加载：放在 sanitize 之后，避免污染白名单。
+ * 背景：轻量云公网出口带宽有限，一次性并发拉全部大图会挤满连接并触发
+ * ERR_CONNECTION_RESET / ERR_EMPTY_RESPONSE；懒加载让浏览器只取视口内图片。
+ */
+function rehypeLazyImages() {
+  return (tree: HastNode) => {
+    const walk = (node: HastNode): void => {
+      if (node.type === 'element' && node.tagName === 'img') {
+        node.properties = { ...(node.properties ?? {}), loading: 'lazy', decoding: 'async' };
+      }
+      if (Array.isArray(node.children)) node.children.forEach(walk);
+    };
+    walk(tree);
+  };
+}
+
 export const renderMarkdown = (md: string): string =>
   unified()
     .use(remarkParse).use(remarkGfm).use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeVideo)
     .use(rehypeSlug).use(rehypeHighlight)
-    .use(rehypeSanitize, schema).use(rehypeStringify)
+    .use(rehypeSanitize, schema).use(rehypeLazyImages).use(rehypeStringify)
     .processSync(md).toString();
